@@ -1,13 +1,19 @@
+# Small updates come as one pull request a month. Major versions are left out, because they can break
+# things and often need each other: TypeScript 7, for one, has to wait for the linter to support it.
 version: 2
 updates:
   - package-ecosystem: uv
     directory: /backend
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
     groups: { python: { patterns: ["*"] } }
+    ignore: [{ dependency-name: "*", update-types: ["version-update:semver-major"] }]
   - package-ecosystem: npm
     directory: /frontend
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
     groups: { npm: { patterns: ["*"] } }
+    ignore: [{ dependency-name: "*", update-types: ["version-update:semver-major"] }]
   - package-ecosystem: github-actions
     directory: /
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
+    groups: { actions: { patterns: ["*"] } }
+    ignore: [{ dependency-name: "*", update-types: ["version-update:semver-major"] }]
