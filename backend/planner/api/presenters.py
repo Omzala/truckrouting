@@ -15,8 +15,10 @@ from planner.domain.outlook import DepartureOption
 from planner.domain.places import nearest_town, timezone_at
 from planner.domain.recommendation import Score
 from planner.domain.risk import (
+    LOAD_RULES,
     RAIN_IN_PER_HR,
     SNOW_IN_PER_HR,
+    WIND_MPH,
     RiskAssessment,
     RiskLevel,
     wind_starts,
@@ -197,6 +199,32 @@ def corridor_forecast(result: CorridorForecast) -> dict[str, Any]:
 
 def _scaled(cells: Iterable[Iterable[float]], scale: int) -> dict[str, Any]:
     return {"scale": scale, "values": [[round(v * scale) for v in cell] for cell in cells]}
+
+
+def risk_rules() -> dict[str, Any]:
+    """The rules themselves, for the app to explain. The browser never has its own copy."""
+    tables = {
+        "wind_mph": WIND_MPH,
+        "rain_in_per_hr": RAIN_IN_PER_HR,
+        "snow_in_per_hr": SNOW_IN_PER_HR,
+    }
+    return {
+        "thresholds": {
+            condition: [
+                {"level": t.level.slug, "starts_at": t.starts_at, "inclusive": t.inclusive}
+                for t in thresholds
+            ]
+            for condition, thresholds in tables.items()
+        },
+        "load_rules": [
+            {
+                "above_lb": rule.above_lb,
+                "wind_level": rule.wind_level.slug,
+                "becomes": rule.becomes.slug,
+            }
+            for rule in LOAD_RULES
+        ],
+    }
 
 
 def places(matches: Iterable[PlaceMatch]) -> dict[str, Any]:

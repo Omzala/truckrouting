@@ -1,0 +1,15 @@
+/*
+ * Overpass is an open-source typeface based on Highway Gothic, the lettering of US road signs.
+ * It is served from our own address, so no font service learns who visits.
+ */
+@font-face {
+  font-family: Overpass;
+  src: url('@fontsource-variable/overpass/files/overpass-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  /* The font sits high in its line. These values centre capitals and digits in it. */
+  ascent-override: 98%;
+  descent-override: 28%;
+  line-gap-override: 0%;
+}

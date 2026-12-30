@@ -1,0 +1,112 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { beforeEach, expect, test, vi } from 'vitest';
+
+import type { Place } from '../api/types';
+import { TripForm } from './TripForm';
+import { emptyDraft, toRequest, type TripRequest } from './tripRequest';
+
+const PLACES: Place[] = [
+  {
+    label: 'Dallas, TX',
+    detail: 'Dallas County',
+    lat: 32.78,
+    lon: -96.8,
+    timezone: 'America/Chicago',
+  },
+  {
+    label: 'Dallas, GA',
+    detail: 'Paulding County',
+    lat: 33.92,
+    lon: -84.84,
+    timezone: 'America/New_York',
+  },
+];
+
+const answer = (body: unknown) => Promise.resolve(new Response(JSON.stringify(body)));
+
+beforeEach(() => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) =>
+      url.includes('/places/')
+        ? answer({ places: PLACES })
+        : answer({
+            thresholds: { wind_mph: [{ level: 'severe', starts_at: 45, inclusive: true }] },
+            load_rules: [{ above_lb: 30_000, wind_level: 'severe', becomes: 'no_travel' }],
+          }),
+    ),
+  );
+});
+
+function renderForm() {
+  const onSubmit = vi.fn<(trip: TripRequest | null) => void>();
+  function Harness() {
+    const [draft, setDraft] = useState(emptyDraft);
+    return (
+      <TripForm
+        draft={draft}
+        onChange={(change) => {
+          setDraft((current) => ({ ...current, ...change }));
+        }}
+        onSubmit={() => {
+          onSubmit(toRequest(draft));
+        }}
+        serverErrors={{}}
+        isPlanning={false}
+        submitLabel="Plan trip"
+      />
+    );
+  }
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Harness />
+    </QueryClientProvider>,
+  );
+  return onSubmit;
+}
+
+test('a place can be found and chosen with the keyboard alone', async () => {
+  const user = userEvent.setup();
+  renderForm();
+  const from = screen.getByRole('combobox', { name: 'From' });
+  await user.type(from, 'dallas');
+  expect(await screen.findAllByRole('option')).toHaveLength(2);
+  await user.keyboard('{ArrowDown}{Enter}');
+  expect(from).toHaveValue('Dallas, GA');
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
+  expect(screen.getByText(/Local time in Dallas, GA/)).toBeInTheDocument();
+});
+
+test('typing a name and moving on picks the first suggestion', async () => {
+  const user = userEvent.setup();
+  renderForm();
+  const to = screen.getByRole('combobox', { name: 'To' });
+  await user.type(to, 'dallas');
+  await screen.findAllByRole('option');
+  await user.tab();
+  expect(to).toHaveValue('Dallas, TX');
+});
+
+test('says what is missing instead of submitting', async () => {
+  const user = userEvent.setup();
+  const onSubmit = renderForm();
+  await user.click(screen.getByRole('button', { name: 'Plan trip' }));
+  expect(screen.getByText('Pick a starting place from the list.')).toBeInTheDocument();
+  expect(screen.getByRole('combobox', { name: 'To' })).toBeInvalid();
+  expect(onSubmit).not.toHaveBeenCalled();
+});
+
+test('explains what the load does to the wind limits', async () => {
+  const user = userEvent.setup();
+  renderForm();
+  expect(await screen.findByText('Over 30,000 lb: wind of 45 mph is No travel.')).toBeVisible();
+  const weight = screen.getByRole('spinbutton', { name: 'Load weight' });
+  await user.clear(weight);
+  await user.type(weight, '20000');
+  await waitFor(() => {
+    expect(screen.getByText('No extra wind limits at this weight.')).toBeVisible();
+  });
+});

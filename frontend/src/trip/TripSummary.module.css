@@ -1,0 +1,33 @@
+.summary {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.summary h2 {
+  font-size: 1.1875rem;
+}
+
+.summary p {
+  margin-top: 3px;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+.summary button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  background: var(--paper);
+  font-weight: 700;
+}
+
+.summary button:hover {
+  background: var(--sunk);
+}

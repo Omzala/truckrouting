@@ -1,0 +1,90 @@
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.amount {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+}
+
+.number {
+  width: 84px;
+  height: 34px;
+  padding: 0 8px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  background: var(--paper);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  appearance: textfield;
+}
+
+.number::-webkit-inner-spin-button {
+  display: none;
+}
+
+.slider {
+  position: relative;
+  height: 44px;
+}
+
+.slider input {
+  width: 100%;
+  height: 28px;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+}
+
+.slider input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--ink) var(--filled), var(--line) var(--filled));
+}
+
+.slider input::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--ink) var(--filled), var(--line) var(--filled));
+}
+
+.slider input::-webkit-slider-thumb {
+  width: 22px;
+  height: 22px;
+  margin-top: -8px;
+  border: 6px solid var(--ink);
+  border-radius: 50%;
+  appearance: none;
+  background: var(--paper);
+}
+
+.slider input::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: 6px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+}
+
+.mark {
+  position: absolute;
+  top: 24px;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  line-height: 1;
+  translate: -50%;
+  pointer-events: none;
+}
+
+.mark::before {
+  display: block;
+  width: 1.5px;
+  height: 6px;
+  margin: 0 auto 3px;
+  background: var(--line-strong);
+  content: '';
+}

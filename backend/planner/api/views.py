@@ -75,6 +75,13 @@ class NearbyPlaceView(APIView):
         return Response(presenters.places([here]), headers={"Cache-Control": "no-store"})
 
 
+class RiskRulesView(APIView):
+    """GET the thresholds and load rules that decide a risk level."""
+
+    def get(self, request: Request) -> Response:
+        return Response(presenters.risk_rules(), headers={"Cache-Control": "public, max-age=3600"})
+
+
 class HealthView(APIView):
     """GET whether the server is up. Does not call any third party."""
 

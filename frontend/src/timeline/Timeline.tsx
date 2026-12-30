@@ -1,0 +1,156 @@
+import { Pause, Play } from 'lucide-react';
+import { useEffect, useMemo, useRef } from 'react';
+
+import type { TripPlan } from '../api/types';
+import {
+  describeWeather,
+  formatDayClock,
+  formatDuration,
+  formatNumber,
+  formatZone,
+} from '../lib/format';
+import { checkpointAt, timeBlocks, truckAt, type Journey } from '../lib/journey';
+import { RISK_LABELS } from '../lib/risk';
+import { ConditionIcon } from '../routes/ConditionIcon';
+import { RiskChip } from '../routes/RiskChip';
+import { useView } from '../state/view';
+import { clock, LAST_HOUR, useClockHour, useIsPlaying } from './clock';
+import styles from './Timeline.module.css';
+
+const HOUR = 3600;
+const TICKS = [0, 6, 12, 18, 24, 30, 36, 42, 48];
+const LAST_SECOND = LAST_HOUR * HOUR;
+
+/** The 0 to 48 hour forecast slider. Its track shows what the truck meets, hour by hour. */
+export function Timeline({ plan, journey }: { plan: TripPlan; journey: Journey }) {
+  const isPlaying = useIsPlaying();
+  return (
+    <section className={styles.timeline} aria-label="Forecast over time">
+      <button
+        type="button"
+        className={styles.play}
+        aria-label={isPlaying ? 'Pause' : 'Play the next 48 hours'}
+        onClick={() => {
+          if (isPlaying) clock.pause();
+          else {
+            useView.getState().open(null); // its card would cover the weather that is about to move
+            clock.play();
+          }
+        }}
+      >
+        {isPlaying ? <Pause size={22} /> : <Play size={22} />}
+      </button>
+      <Readout plan={plan} journey={journey} />
+      <Track plan={plan} journey={journey} />
+    </section>
+  );
+}
+
+function Readout({ plan, journey }: { plan: TripPlan; journey: Journey }) {
+  const hour = useClockHour(60);
+  const now = new Date(Date.parse(plan.departure) + hour * HOUR * 1000);
+  const truck = truckAt(journey, hour * HOUR);
+  const checkpoint = checkpointAt(journey.route, truck.mile);
+  const near = checkpoint?.near ?? 'open road';
+  const zone = checkpoint?.timezone ?? plan.origin_timezone;
+
+  return (
+    <div className={styles.readout}>
+      <p className={styles.time}>
+        <strong>
+          {formatDayClock(now, zone)} {formatZone(now, zone)}
+        </strong>
+        <span>{hour === 0 ? 'Departure' : `+${formatDuration(hour * HOUR)}`}</span>
+      </p>
+      {checkpoint && (
+        <p className={styles.truck}>
+          <span>
+            {truck.state === 'arrived' && `Arrived in ${near}`}
+            {truck.state === 'resting' && `Resting around ${near}`}
+            {truck.state === 'driving' && `Near ${near}, mile ${formatNumber(truck.mile)}`}
+          </span>
+          {truck.state === 'driving' && (
+            <>
+              {describeWeather(checkpoint.weather).map(({ kind, text }) => (
+                <span key={kind} className={styles.reading}>
+                  <ConditionIcon kind={kind} /> {text}
+                </span>
+              ))}
+              <RiskChip level={checkpoint.risk.level} />
+            </>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Track({ plan, journey }: { plan: TripPlan; journey: Journey }) {
+  const input = useRef<HTMLInputElement>(null);
+  const blocks = useMemo(() => timeBlocks(journey), [journey]);
+
+  useEffect(
+    () =>
+      clock.subscribe((hour) => {
+        const slider = input.current;
+        if (!slider) return;
+        slider.value = String(hour);
+        const moment = new Date(Date.parse(plan.departure) + hour * HOUR * 1000);
+        slider.setAttribute('aria-valuetext', formatDayClock(moment, plan.origin_timezone));
+      }),
+    [plan],
+  );
+
+  return (
+    <div className={styles.track}>
+      <div className={styles.lane} aria-hidden="true">
+        {blocks
+          .filter(({ from }) => from < LAST_SECOND)
+          .map((block) => (
+            <span
+              key={block.from}
+              className={block.kind === 'resting' ? styles.rest : styles.drive}
+              data-level={block.kind === 'driving' ? block.level : undefined}
+              title={block.kind === 'driving' ? RISK_LABELS[block.level] : 'Rest'}
+              style={{
+                left: percent(block.from),
+                width: `calc(${percent(Math.min(block.to, LAST_SECOND) - block.from)} - 1px)`,
+              }}
+            />
+          ))}
+      </div>
+      <input
+        ref={input}
+        type="range"
+        className={styles.slider}
+        aria-label="Hours after departure"
+        min={0}
+        max={LAST_HOUR}
+        step={0.05}
+        defaultValue={clock.hour}
+        onPointerDown={() => {
+          clock.pause();
+        }}
+        onKeyDown={(event) => {
+          // One step of the slider is three minutes. From the keyboard, move by the hour.
+          const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[event.key];
+          if (!step) return;
+          event.preventDefault();
+          clock.set(Math.round(clock.hour) + step);
+        }}
+        onInput={(event) => {
+          clock.set(event.currentTarget.valueAsNumber);
+        }}
+      />
+      <div className={styles.ticks} aria-hidden="true">
+        {TICKS.map((hour) => (
+          <span key={hour} style={{ left: percent(hour * HOUR) }}>
+            {hour === LAST_HOUR ? `${hour} h` : hour}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const percent = (seconds: number) => `${(seconds / LAST_SECOND) * 100}%`;

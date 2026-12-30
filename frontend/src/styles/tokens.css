@@ -1,0 +1,64 @@
+/* Colours, type and shape. Components use these names and never raw values. */
+
+:root {
+  color-scheme: light;
+  --font: Overpass, 'Helvetica Neue', Arial, sans-serif;
+
+  --paper: #ffffff;
+  --ground: #f3f4f1;
+  --sunk: #eef1ee;
+  --ink: #16211f;
+  --ink-soft: #55635f;
+  --line: #d5dcd8;
+  --line-strong: #87938f;
+  --focus: #1458b8;
+  --danger: #a8152f;
+  --danger-paper: #fdeef0;
+
+  /* Highway sign colours. Signs look the same by day and by night. */
+  --sign: #006747;
+  --sign-hover: #00573c;
+  --sign-ink: #ffffff;
+  --sign-ink-soft: #c9e4d9;
+  --service: #1d4f91;
+
+  /* Checked for colour-blind separation. A label or number always says the same thing. */
+  --risk-low: #1f9d73;
+  --risk-moderate: #e0a800;
+  --risk-high: #e4611a;
+  --risk-severe: #b8173a;
+  --risk-no_travel: #6b2fa0;
+  --on-low: #ffffff;
+  --on-moderate: #1f1700;
+  --on-high: #1c0a00;
+  --on-severe: #ffffff;
+  --on-no_travel: #ffffff;
+
+  --radius: 10px;
+  --radius-small: 7px;
+  --shadow: 0 1px 2px rgb(16 33 31 / 0.12), 0 8px 28px rgb(16 33 31 / 0.16);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #121b19;
+  --ground: #0c1312;
+  --sunk: #1c2826;
+  --ink: #edf2f0;
+  --ink-soft: #a3b1ac;
+  --line: #2b3936;
+  --line-strong: #6b7a75;
+  --focus: #7db4ff;
+  --danger: #ff9aa9;
+  --danger-paper: #33161c;
+
+  --risk-low: #2eb184;
+  --risk-moderate: #f1c035;
+  --risk-high: #ef7926;
+  --risk-severe: #d63150;
+  --risk-no_travel: #9e6de7;
+  --on-low: #04170f;
+  --on-no_travel: #12041f;
+
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 10px 32px rgb(0 0 0 / 0.5);
+}

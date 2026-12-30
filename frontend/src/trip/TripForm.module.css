@@ -1,0 +1,212 @@
+.form {
+  display: grid;
+  gap: 16px;
+}
+
+.places {
+  position: relative;
+  display: grid;
+  gap: 10px;
+}
+
+.field {
+  position: relative;
+  display: grid;
+  gap: 5px;
+}
+
+.label {
+  padding: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.hint,
+.error {
+  min-height: 1.3em;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+
+.error {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.input {
+  width: 100%;
+  height: 46px;
+  padding: 0 12px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  background: var(--paper);
+  font-weight: 600;
+}
+
+.input[aria-invalid] {
+  border-color: var(--danger);
+}
+
+.swap {
+  position: absolute;
+  /* On the line of the "To" label, between the two fields. */
+  top: calc(50% + 2px);
+  right: 0;
+  display: grid;
+  width: 40px;
+  height: 26px;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--ink-soft);
+}
+
+.swap:hover,
+.locate:hover,
+.now:hover {
+  background: var(--sunk);
+  color: var(--ink);
+}
+
+.locate {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  margin-right: 2px;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--ink-soft);
+}
+
+.locate[data-status='locating'] svg {
+  animation: pulse 1s ease-in-out infinite alternate;
+}
+
+.locate[data-status='failed'] {
+  color: var(--danger);
+}
+
+@keyframes pulse {
+  to {
+    opacity: 0.3;
+  }
+}
+
+.departure {
+  display: flex;
+  gap: 8px;
+}
+
+.now {
+  flex: none;
+  padding: 0 16px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  background: var(--paper);
+  font-weight: 700;
+}
+
+.interval {
+  display: grid;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+}
+
+.segments {
+  display: grid;
+  padding: 3px;
+  gap: 3px;
+  border-radius: var(--radius-small);
+  background: var(--sunk);
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.segments input {
+  position: absolute;
+  opacity: 0;
+}
+
+.segments span {
+  display: grid;
+  height: 38px;
+  place-items: center;
+  border-radius: 5px;
+  color: var(--ink-soft);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.segments input:checked + span {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgb(16 33 31 / 0.25);
+  font-weight: 700;
+}
+
+.segments input:focus-visible + span {
+  outline: 3px solid var(--focus);
+}
+
+.options {
+  display: grid;
+  gap: 10px;
+}
+
+.option {
+  display: flex;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.option input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  accent-color: var(--sign);
+}
+
+.option strong,
+.option small {
+  display: block;
+}
+
+.option strong {
+  font-weight: 600;
+}
+
+.option small {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+
+/* A small guide sign: green, with the white line set in from the edge. */
+.submit {
+  height: 54px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--sign);
+  color: var(--sign-ink);
+  box-shadow:
+    inset 0 0 0 3px var(--sign),
+    inset 0 0 0 5px var(--sign-ink);
+  font-size: 1.1875rem;
+  font-weight: 700;
+}
+
+.submit:hover:enabled {
+  background: var(--sign-hover);
+  box-shadow:
+    inset 0 0 0 3px var(--sign-hover),
+    inset 0 0 0 5px var(--sign-ink);
+}
+
+.submit:disabled {
+  opacity: 0.75;
+}
