@@ -39,14 +39,8 @@ ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS")
 if DEBUG:
     ALLOWED_HOSTS += ["localhost", "127.0.0.1"]
 if ON_VERCEL:
-    # The addresses Vercel gives this deployment. Not ".vercel.app", which is everyone's.
-    ALLOWED_HOSTS += filter(
-        None,
-        map(
-            os.environ.get,
-            ("VERCEL_URL", "VERCEL_BRANCH_URL", "VERCEL_PROJECT_PRODUCTION_URL"),
-        ),
-    )
+    # Vercel only passes on requests for addresses that belong to this project.
+    ALLOWED_HOSTS += [".vercel.app", os.environ.get("VERCEL_PROJECT_PRODUCTION_URL", "")]
 
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"

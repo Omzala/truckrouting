@@ -1,0 +1,14 @@
+# Runs the whole app on http://localhost:8000. For local use: it serves plain HTTP.
+services:
+  app:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-only-for-running-on-your-own-computer}
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+      DJANGO_SSL_REDIRECT: "false"
+      UPSTREAM_USER_AGENT: ${UPSTREAM_USER_AGENT:-haulcast/1.0}
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
