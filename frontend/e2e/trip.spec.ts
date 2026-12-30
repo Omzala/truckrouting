@@ -18,6 +18,20 @@ test('plans a typed trip and recommends the calm route over the fast one', async
   await expect(app.getByRole('button', { name: /^C I-90/ })).toBeVisible();
 });
 
+test('a fast typist on a slow connection gets the trip they asked for', async ({ app }) => {
+  await app.route('**/api/v1/places/**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    await route.continue();
+  });
+  await app.getByRole('combobox', { name: 'From' }).fill('chicago, il');
+  await app.keyboard.press('Tab');
+  await app.getByRole('combobox', { name: 'To', exact: true }).fill('denver, co');
+  await app.getByText('Simulate a winter storm').click();
+  await app.getByRole('button', { name: 'Plan trip' }).click();
+  await expect(app.getByRole('heading', { name: 'Chicago, IL to Denver, CO' })).toBeVisible();
+  await expect(app.getByText('This is not a real forecast.')).toBeVisible();
+});
+
 test('opening a checkpoint moves the forecast to the moment the truck is there', async ({
   app,
 }) => {
@@ -56,6 +70,23 @@ test('a shared link opens the same trip', async ({ app }) => {
   await expect(app.getByText('Best route', { exact: true })).toBeVisible();
 });
 
+test('an example is the same trip as typing it', async ({ app }) => {
+  const ends = () => {
+    const shared = new URLSearchParams(new URL(app.url()).hash.slice(1));
+    return [shared.get('from'), shared.get('to')];
+  };
+  await planExample(app);
+  const example = ends();
+
+  await app.goto('about:blank');
+  await app.goto('/');
+  await app.getByRole('combobox', { name: 'From' }).fill('chicago, il');
+  await app.getByRole('combobox', { name: 'To', exact: true }).fill('denver, co');
+  await app.getByRole('button', { name: 'Plan trip' }).click();
+  await expect(app.getByText('Best route', { exact: true })).toBeVisible();
+  expect(ends()).toEqual(example);
+});
+
 test('leaving later plans the trip again for that time', async ({ app }) => {
   await planExample(app);
   const slider = app.getByRole('slider', { name: 'Leaving later' });
@@ -87,6 +118,22 @@ for (const theme of ['day', 'night']) {
     expect((await audit()).violations).toEqual([]);
   });
 }
+
+test('no panel or other sign covers the travel time of a route', async ({ app }) => {
+  await planExample(app);
+  await app.waitForTimeout(1200); // the map is still zooming to the trip
+  const boxes = await app
+    .locator('[data-panel], button:has-text("Show route")')
+    .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect()));
+  expect(boxes).toHaveLength(5); // legend, timeline and three signs
+  boxes.forEach((a, i) => {
+    for (const b of boxes.slice(i + 1)) {
+      const areApart =
+        a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+      expect(areApart).toBe(true);
+    }
+  });
+});
 
 test('nothing makes the page scroll sideways', async ({ app }) => {
   await planExample(app);

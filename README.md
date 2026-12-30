@@ -159,7 +159,7 @@ These promises are tests: see [`test_security.py`](backend/tests/api/test_securi
 | `cd frontend && npm test` | Truck position over time, heatmap interpolation, share links, the form by keyboard |
 | `cd frontend && npm run build && npm run e2e` | The whole app in a browser, on desktop and phone, with an accessibility audit in both colour schemes |
 
-The browser tests replace the outside services with
+The browser tests need `npx playwright install chromium` once. They replace the outside services with
 [`stub_upstreams.py`](backend/tests/stub_upstreams.py), which also lets you work offline.
 
 ## Deploy to Vercel
@@ -167,11 +167,13 @@ The browser tests replace the outside services with
 [`vercel.json`](vercel.json) deploys the web app and the API as one project, on one address.
 
 1. Import the repository at [vercel.com/new](https://vercel.com/new). Leave the root directory as it is.
-2. Add one environment variable, `DJANGO_SECRET_KEY`. Make a value with:
+2. Add the environment variable `DJANGO_SECRET_KEY`. Make a value with:
    ```bash
    python3 -c "import secrets; print(secrets.token_urlsafe(50))"
    ```
-3. Deploy. [`.env.example`](.env.example) lists the optional settings.
+3. Add `UPSTREAM_USER_AGENT` too, with the site's address and a way to reach you. MET Norway asks every
+   app for this, and may refuse those that leave it out.
+4. Deploy. [`.env.example`](.env.example) lists the optional settings.
 
 Any host that runs containers works too, using the [`Dockerfile`](Dockerfile).
 
