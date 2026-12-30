@@ -1,0 +1,95 @@
+import AxeBuilder from '@axe-core/playwright';
+
+import { expect, hourSlider, planExample, test } from './app';
+
+test('plans a typed trip and recommends the calm route over the fast one', async ({ app }) => {
+  await app.getByRole('combobox', { name: 'From' }).fill('chicago');
+  await app.getByRole('option', { name: /Chicago, IL/ }).click();
+  await app.getByRole('combobox', { name: 'To', exact: true }).fill('denver');
+  await app.getByRole('option', { name: /Denver, CO/ }).click();
+  await app.getByText('Simulate a winter storm').click(); // the same storm on every run
+  await app.getByRole('button', { name: 'Plan trip' }).click();
+
+  await expect(app.getByText('This is not a real forecast.')).toBeVisible();
+  const best = app.getByRole('button', { name: /^B I-55, I-70/ });
+  await expect(best).toHaveAttribute('aria-pressed', 'true');
+  await expect(best).toContainText(/Route A has \d+ miles No travel\. This one has none\./);
+  await expect(app.getByRole('button', { name: /^A I-80, I-76/ })).toContainText('Fastest');
+  await expect(app.getByRole('button', { name: /^C I-90/ })).toBeVisible();
+});
+
+test('opening a checkpoint moves the forecast to the moment the truck is there', async ({
+  app,
+}) => {
+  await planExample(app);
+  await app
+    .getByRole('button', { name: /mile 500/ })
+    .first()
+    .click();
+  const hour = Number(await hourSlider(app).inputValue());
+  expect(hour).toBeGreaterThan(7);
+  expect(hour).toBeLessThan(10);
+  await expect(app.getByRole('region', { name: 'Forecast over time' })).toContainText('mile 500');
+});
+
+test('the forecast slider works from the keyboard and plays', async ({ app }) => {
+  await planExample(app);
+  const slider = hourSlider(app);
+  await slider.focus();
+  await slider.press('ArrowRight');
+  await slider.press('ArrowRight');
+  await expect(slider).toHaveValue('2');
+  await expect(app.getByRole('region', { name: 'Forecast over time' })).toContainText('+2 h');
+
+  await app.getByRole('button', { name: 'Play the next 48 hours' }).click();
+  await expect.poll(async () => Number(await slider.inputValue())).toBeGreaterThan(2.5);
+  await app.getByRole('button', { name: 'Pause' }).click();
+});
+
+test('a shared link opens the same trip', async ({ app }) => {
+  await planExample(app);
+  const link = app.url();
+  expect(link).toContain('#from=');
+  await app.goto('about:blank');
+  await app.goto(link);
+  await expect(app.getByRole('heading', { name: 'Chicago, IL to Denver, CO' })).toBeVisible();
+  await expect(app.getByText('Best route', { exact: true })).toBeVisible();
+});
+
+test('leaving later plans the trip again for that time', async ({ app }) => {
+  await planExample(app);
+  const slider = app.getByRole('slider', { name: 'Leaving later' });
+  await slider.fill('5');
+  const planned = app.waitForResponse('**/api/v1/trips/');
+  await app.getByRole('button', { name: 'Leave then' }).click();
+  expect((await planned).status()).toBe(200);
+  await expect(app.getByText('Best route', { exact: true })).toBeVisible();
+});
+
+test('problems are explained and the form stays filled in', async ({ app }) => {
+  await app.route('**/api/v1/trips/', (route) =>
+    route.fulfill({
+      status: 422,
+      json: { error: { code: 'no_route', message: 'No truck route connects these two places.' } },
+    }),
+  );
+  await app.getByRole('button', { name: /Chicago, IL to Denver, CO/ }).click();
+  await expect(app.getByRole('alert')).toHaveText('No truck route connects these two places.');
+  await expect(app.getByRole('combobox', { name: 'From' })).toHaveValue('Chicago, IL');
+});
+
+for (const theme of ['day', 'night']) {
+  test(`has no accessibility violations in ${theme} colours`, async ({ app }) => {
+    if (theme === 'night') await app.getByRole('button', { name: /night colours/ }).click();
+    const audit = () => new AxeBuilder({ page: app }).exclude('.maplibregl-canvas').analyze();
+    expect((await audit()).violations).toEqual([]);
+    await planExample(app);
+    expect((await audit()).violations).toEqual([]);
+  });
+}
+
+test('nothing makes the page scroll sideways', async ({ app }) => {
+  await planExample(app);
+  const overflow = await app.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
