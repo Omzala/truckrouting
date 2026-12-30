@@ -69,6 +69,16 @@ def test_repeats_and_absurd_detours_are_not_offered():
     assert choose_distinct([CENTRAL, almost_the_same, via_the_moon, SOUTH]) == (CENTRAL, SOUTH)
 
 
+def test_a_small_variation_is_only_used_when_nothing_better_turns_up():
+    turn_off = CENTRAL.path.at(CENTRAL.miles * 0.85)
+    varied = drive(CHICAGO, OMAHA, turn_off, Coordinate(40.3, -104.0), DENVER, mph=59)
+    assert 0.8 < shared_share(varied.path, CENTRAL.path) < 0.95
+    options = [CENTRAL, varied, SOUTH]
+    assert set(choose_distinct(options)) == {CENTRAL, SOUTH}
+    assert set(choose_distinct(options, settle=True)) == {CENTRAL, SOUTH, varied}
+    assert set(choose_distinct([*options, NORTH], settle=True)) == {CENTRAL, SOUTH, NORTH}
+
+
 def test_shared_share_measures_overlap():
     assert shared_share(CENTRAL.path, CENTRAL.path) == 1
     assert shared_share(CENTRAL.path, SOUTH.path) < 0.1

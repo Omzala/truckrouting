@@ -55,7 +55,7 @@ def test_valhalla_passes_through_a_waypoint_in_the_right_direction(valhalla, ups
     middle = fakes.sent_json(route.calls.last.request)["locations"][1]
     assert middle["type"] == "through"
     assert middle["heading"] == 255
-    assert middle["search_filter"] == {"min_road_class": "trunk"}
+    assert middle["search_filter"] == {"min_road_class": "primary"}
 
 
 def test_valhalla_drives_a_long_detour_in_two_halves(valhalla, upstream):
@@ -134,3 +134,8 @@ def test_routes_are_named_after_their_longest_highways_in_driving_order():
         (["CO 7"], 3),
     ]
     assert main_highways(sections) == ("I-90", "I-80", "I-76")
+
+
+def test_canadian_highways_have_numbers_only():
+    sections = [(["401", "Macdonald-Cartier Freeway"], 112), (["402", "Highway 402"], 61)]
+    assert main_highways(sections) == ("HWY-401", "HWY-402")

@@ -52,7 +52,7 @@ class Valhalla:
             "heading_tolerance": 80,
         }
         if waypoint.main_roads_only:
-            halfway["search_filter"] = {"min_road_class": "trunk"}
+            halfway["search_filter"] = {"min_road_class": "primary"}
 
         stops = [_stop(origin), halfway, _stop(destination)]
         if _straight_miles(stops) <= MAX_MILES:

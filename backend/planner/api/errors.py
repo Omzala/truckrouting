@@ -27,7 +27,8 @@ def handle(error: Exception, context: dict[str, Any]) -> Response:
             return _answer(
                 status.HTTP_422_UNPROCESSABLE_ENTITY,
                 "no_route",
-                "No truck route connects these two places. Try a nearby town or address.",
+                "No truck of this weight can drive between these two places. "
+                "Try a lighter load, or a town nearby.",
             )
         case UpstreamError():
             return _answer(

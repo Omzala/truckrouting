@@ -30,6 +30,8 @@ from planner.services.fallback import Fallback
 ROUTES_WANTED = 3
 # Two routes that share more than this are one route with a small variation.
 MAX_SHARED = 0.8
+# Where the map offers nothing better, a small variation still beats an empty third place.
+MAX_SHARED_TO_SETTLE = 0.95
 # Nobody drives twice the time to avoid some wind.
 MAX_TIMES_FASTEST = 1.6
 MAX_EXTRA_REQUESTS = 4
@@ -90,20 +92,26 @@ def _find_with(
         except UpstreamError:
             break  # two routes now are better than an error
         chosen = choose_distinct(candidates)
-    return chosen
+    return choose_distinct(candidates, settle=True)
 
 
-def choose_distinct(candidates: Sequence[Route]) -> tuple[Route, ...]:
-    """Keep the fastest route, then the next fastest that differ from every one kept so far."""
-    by_time = sorted(candidates, key=lambda route: route.drive_seconds)
-    limit = by_time[0].drive_seconds * MAX_TIMES_FASTEST
+def choose_distinct(candidates: Sequence[Route], *, settle: bool = False) -> tuple[Route, ...]:
+    """Keep the fastest route, then the next fastest that differ from every one kept so far.
+
+    With `settle`, places that are still empty go to routes that differ only a little.
+    """
+    fastest = min(route.drive_seconds for route in candidates)
+    in_time = [r for r in candidates if r.drive_seconds <= fastest * MAX_TIMES_FASTEST]
+    in_time.sort(key=lambda route: route.drive_seconds)
+
     chosen: list[Route] = []
-    for route in by_time:
-        if len(chosen) == ROUTES_WANTED or route.drive_seconds > limit:
-            break
-        if all(shared_share(route.path, kept.path) <= MAX_SHARED for kept in chosen):
-            chosen.append(route)
-    return tuple(chosen)
+    for max_shared in (MAX_SHARED, MAX_SHARED_TO_SETTLE) if settle else (MAX_SHARED,):
+        for route in in_time:
+            if len(chosen) < ROUTES_WANTED and all(
+                shared_share(route.path, kept.path) <= max_shared for kept in chosen
+            ):
+                chosen.append(route)
+    return tuple(sorted(chosen, key=lambda route: route.drive_seconds))
 
 
 def shared_share(path: Path, other: Path) -> float:
