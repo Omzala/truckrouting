@@ -146,6 +146,53 @@ test('no panel or other sign covers the travel time of a route', async ({ app })
   });
 });
 
+const PHONE = 'phones show these details in the list instead';
+
+test('no panel covers the card of a checkpoint', async ({ app, isMobile }) => {
+  test.skip(isMobile, PHONE);
+  await app.setViewportSize({ width: 1366, height: 660 }); // a common laptop
+  await planExample(app);
+  await app.waitForTimeout(1200); // the map is still zooming to the trip
+  const card = app.locator('.maplibregl-popup-content');
+  const checkpoints = app.getByRole('button', { name: /mile [\d,]+/ });
+  for (let i = 0; i < (await checkpoints.count()); i += 3) {
+    await checkpoints.nth(i).click();
+    await expect(card).toBeVisible();
+    const covered = await card.evaluate((element) => {
+      const a = element.getBoundingClientRect();
+      return Array.from(document.querySelectorAll('[data-panel]'), (panel) => {
+        const b = panel.getBoundingClientRect();
+        const isApart =
+          a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+        return !isApart;
+      });
+    });
+    expect(covered, await card.innerText()).toEqual([false, false]); // legend, timeline
+  }
+});
+
+test('with animations off, the card of a checkpoint opens in its place', async ({
+  app,
+  isMobile,
+}) => {
+  test.skip(isMobile, PHONE);
+  await app.emulateMedia({ reducedMotion: 'reduce' });
+  await planExample(app);
+  const place = () =>
+    app.evaluate(() => {
+      const card = document.querySelector('.maplibregl-popup')?.getBoundingClientRect();
+      return card && [Math.round(card.x), Math.round(card.y)];
+    });
+  await app.waitForTimeout(500); // the map moves to the trip
+  const checkpoint = app.getByRole('button', { name: /mile 50\b/ });
+  await checkpoint.evaluate((button: HTMLElement) => {
+    button.click();
+  });
+  const first = await place();
+  await app.waitForTimeout(300);
+  expect(first).toEqual(await place());
+});
+
 test('nothing makes the page scroll sideways', async ({ app }) => {
   await planExample(app);
   const overflow = await app.evaluate(() => document.documentElement.scrollWidth - innerWidth);

@@ -67,6 +67,6 @@ h3 {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    transition: none !important; /* a very short one would still show the start for a moment */
   }
 }

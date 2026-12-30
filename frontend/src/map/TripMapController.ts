@@ -22,7 +22,8 @@ import { truckAt, type Journey } from '../lib/journey';
 import { readRiskColors } from '../lib/risk';
 import type { HeatmapLayer as Shown, Theme } from '../state/view';
 import { basemap, FIRST_ROAD_LAYER } from './basemap';
-import { placeCallouts, type Callout } from './callouts';
+import { placeCallouts, type Callout, type Screen } from './callouts';
+import { CARD_GAP, cardAnchor } from './cardAnchor';
 import { HeatmapLayer, type HeatmapContent } from './heatmap/HeatmapLayer';
 import styles from './map.module.css';
 import { addShieldImages } from './shieldImages';
@@ -62,7 +63,7 @@ export class TripMapController {
     closeButton: false,
     closeOnClick: false,
     className: styles.popup ?? '',
-    offset: 14,
+    offset: CARD_GAP,
     maxWidth: 'none',
   });
   private endMarkers: Marker[] = [];
@@ -193,6 +194,7 @@ export class TripMapController {
     const position = journey?.points[checkpoint?.vertex ?? -1];
     if (position) this.popup.setLngLat(position).setDOMContent(details).addTo(this.map);
     else this.popup.remove();
+    this.turnCard();
   }
 
   /** Brings a checkpoint into view if it is not already. */
@@ -231,13 +233,7 @@ export class TripMapController {
   /** The camera that has all of a trip in view, and what is then where on screen. */
   private wholeTrip(points: LonLat[]) {
     this.map.resize(); // a map that was hidden until now still thinks it has no size
-    const { width, height, left, top } = this.map.getContainer().getBoundingClientRect();
-    const panels = this.panels().map((panel) => ({
-      left: panel.left - left,
-      right: panel.right - left,
-      top: panel.top - top,
-      bottom: panel.bottom - top,
-    }));
+    const { width, height, panels } = this.screen();
 
     const view = (above: number) => {
       const side = Math.min(70, Math.max(52, width * 0.1));
@@ -268,11 +264,32 @@ export class TripMapController {
     return view(Math.max(0, ...upper.map(({ bottom }) => bottom)) + 16);
   }
 
-  /** What lies on top of the map: the legend, the timeline and the map library's own controls. */
-  private panels(): DOMRect[] {
-    const onMap = this.map.getContainer().parentElement;
-    const panels = onMap?.querySelectorAll('[data-panel], .maplibregl-ctrl') ?? [];
-    return Array.from(panels, (panel) => panel.getBoundingClientRect());
+  /** The size of the map, and what lies on top: legend, timeline and the library's own controls. */
+  private screen(): Pick<Screen, 'width' | 'height' | 'panels'> {
+    const container = this.map.getContainer();
+    const { width, height, left, top } = container.getBoundingClientRect();
+    const onMap = container.parentElement?.querySelectorAll('[data-panel], .maplibregl-ctrl') ?? [];
+    const panels = Array.from(onMap, (element) => {
+      const panel = element.getBoundingClientRect();
+      return {
+        left: panel.left - left,
+        right: panel.right - left,
+        top: panel.top - top,
+        bottom: panel.bottom - top,
+      };
+    });
+    return { width, height, panels };
+  }
+
+  /** Turns the card of a checkpoint to a side where nothing covers it. */
+  private turnCard(): void {
+    if (!this.popup.isOpen()) return;
+    const card = this.popup.getElement().querySelector<HTMLElement>('.maplibregl-popup-content');
+    if (!card) return;
+    const size = { width: card.offsetWidth, height: card.offsetHeight };
+    const place = this.popup.getLngLat();
+    this.popup.options.anchor = cardAnchor(this.map.project(place), size, this.screen());
+    this.popup.setLngLat(place); // the library only looks at the anchor when it places the card
   }
 
   private showTrip(): void {
@@ -297,6 +314,9 @@ export class TripMapController {
   }
 
   private listen(): void {
+    this.map.on('move', () => {
+      this.turnCard();
+    });
     const { map, events } = this;
     const canvas = map.getCanvas();
     map.on('mousemove', ({ lngLat }) => {
