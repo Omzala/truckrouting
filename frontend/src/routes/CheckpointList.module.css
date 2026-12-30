@@ -3,6 +3,20 @@
   font-size: 1.0625rem;
 }
 
+.hint {
+  margin-bottom: 10px;
+  color: var(--ink-soft);
+}
+
+.hint button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
 .list {
   border-top: 1px solid var(--line);
 }

@@ -15,6 +15,7 @@ import { clock } from './timeline/clock';
 import { Examples } from './trip/Examples';
 import { TripForm } from './trip/TripForm';
 import {
+  CLOSEST_INTERVAL,
   emptyDraft,
   fromShareHash,
   toLocalTime,
@@ -145,6 +146,9 @@ export function App() {
               onHover={hover}
               onOpen={(index) => {
                 openCheckpoint(selected, index);
+              }}
+              onCheckCloser={() => {
+                submit({ ...trip, intervalMiles: CLOSEST_INTERVAL });
               }}
             />
             <p className={styles.sources}>

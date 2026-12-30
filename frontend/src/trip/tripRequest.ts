@@ -4,6 +4,7 @@ import type { Place } from '../api/types';
 
 export const INTERVALS = [10, 25, 50] as const;
 export type Interval = (typeof INTERVALS)[number];
+export const CLOSEST_INTERVAL = INTERVALS[0];
 
 export const MAX_LOAD_LB = 80_000;
 export const MAX_DAYS_AHEAD = 7;

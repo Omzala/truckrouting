@@ -140,3 +140,13 @@ def test_storm_drill_peaks_at_its_centre_and_time():
     assert max(at_centre.wind_mph) == at_centre.wind_mph[5] == pytest.approx(54)
     assert at_centre.wind_mph[5] > at_centre.wind_mph[0] + 20
     assert max(at_distance.wind_mph) < 12
+
+
+def test_storm_drill_keeps_its_snow_and_wind_together():
+    """Snow is stamped at the end of its hour. A truck must not meet it before the wind."""
+    storm = StormDrill(centre=HERE, peak=NOON + hours(5), radius_miles=15)
+    along_its_track = [travel(HERE, 75, miles) for miles in range(-30, 31, 2)]
+    now = [f.at(NOON + hours(5)) for f in storm.fetch(along_its_track, NOON, NOON + hours(10))]
+    windiest = max(range(len(now)), key=lambda i: now[i].wind_mph)
+    wettest = max(range(len(now)), key=lambda i: now[i].snow_in_per_hr + now[i].rain_in_per_hr)
+    assert abs(windiest - wettest) * 2 <= 4  # miles apart

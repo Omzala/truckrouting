@@ -11,10 +11,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from planner.domain.geo import Coordinate, distance_miles, travel
+from planner.domain.geo import MILES_PER_DEGREE_LAT, Coordinate, distance_miles, travel
 from planner.domain.weather import HOUR, Forecast
 
-_DRIFT_MPH = 22
+# How far the storm moves in an hour, as a share of its own radius: 22 miles for the largest one.
+_DRIFT = 0.2
 _DRIFT_BEARING = 75  # winter storms in North America usually track east-north-east
 
 
@@ -30,26 +31,37 @@ class StormDrill:
     heatmap_cells = 200
 
     def fetch(self, places: Sequence[Coordinate], start: datetime, end: datetime) -> list[Forecast]:
-        moments = [start + i * HOUR for i in range((end - start) // HOUR + 1)]
-        track = [
-            travel(self.centre, _DRIFT_BEARING, _DRIFT_MPH * ((moment - self.peak) / HOUR))
-            for moment in moments
-        ]
-        return [self._forecast(place, start, track) for place in places]
+        hours = [start + i * HOUR for i in range((end - start) // HOUR + 1)]
+        # Wind is a reading on the hour. Rain and snow are totals for the hour before it, so they
+        # fall where the storm was in the middle of that hour.
+        on_the_hour = [self._centre_at(hour) for hour in hours]
+        in_the_hour_before = [self._centre_at(hour - HOUR / 2) for hour in hours]
+        return [self._forecast(p, start, on_the_hour, in_the_hour_before) for p in places]
+
+    def _centre_at(self, moment: datetime) -> Coordinate:
+        miles = _DRIFT * self.radius_miles * ((moment - self.peak) / HOUR)
+        return travel(self.centre, _DRIFT_BEARING, miles)
 
     def _forecast(
-        self, place: Coordinate, start: datetime, track: Sequence[Coordinate]
+        self,
+        place: Coordinate,
+        start: datetime,
+        on_the_hour: Sequence[Coordinate],
+        in_the_hour_before: Sequence[Coordinate],
     ) -> Forecast:
-        winds, rains, snows, temperatures = [], [], [], []
-        for centre in track:
-            reach = distance_miles(place, centre) / self.radius_miles
-            strength = math.exp(-(reach**2))
-            core = strength**2  # snow and rain fall closer to the centre than the wind reaches
-            cold = 1 / (1 + math.exp(-(place.lat - centre.lat) * 69 / (self.radius_miles / 3)))
+        winds, temperatures = [], []
+        for centre in on_the_hour:
+            strength, cold = self._strength(place, centre), self._cold(place, centre)
             winds.append(9 + 45 * strength)
+            temperatures.append(44 - 20 * strength * cold - 6 * cold)
+
+        rains, snows = [], []
+        for centre in in_the_hour_before:
+            core = self._strength(place, centre) ** 2  # reaches less far than the wind does
+            cold = self._cold(place, centre)
             snows.append(2.6 * core * cold)
             rains.append(0.7 * core * (1 - cold))
-            temperatures.append(44 - 20 * strength * cold - 6 * cold)
+
         return Forecast(
             start=start,
             wind_mph=winds,
@@ -58,3 +70,12 @@ class StormDrill:
             snow_in_per_hr=snows,
             temperature_f=temperatures,
         )
+
+    def _strength(self, place: Coordinate, centre: Coordinate) -> float:
+        """1 at the centre, fading to nothing about two radii away."""
+        return math.exp(-((distance_miles(place, centre) / self.radius_miles) ** 2))
+
+    def _cold(self, place: Coordinate, centre: Coordinate) -> float:
+        """0 on the mild south side of the storm, 1 on the freezing north side."""
+        miles_north = (place.lat - centre.lat) * MILES_PER_DEGREE_LAT
+        return 1 / (1 + math.exp(-miles_north / (self.radius_miles / 3)))

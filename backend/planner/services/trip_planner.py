@@ -102,7 +102,7 @@ class TripPlanner:
             )
             for route in found.routes
         ]
-        storm = _storm_on(timetables[0], trip.departure) if trip.storm_drill else None
+        storm = _storm_on(timetables[0], trip) if trip.storm_drill else None
 
         longest = max(timetable.schedule.total_seconds for timetable in timetables)
         forecasts = self._weather(storm).covering(
@@ -149,12 +149,15 @@ class TripPlanner:
         return ForecastService([storm]) if storm else self._forecasts
 
 
-def _storm_on(timetable: Timetable, departure: datetime) -> StormDrill:
-    """Place a storm so that it meets a truck on this route a little before halfway."""
+def _storm_on(timetable: Timetable, trip: Trip) -> StormDrill:
+    """Place a storm so that it meets a truck on this route a little before halfway.
+
+    It is never smaller than the gap between two checkpoints, or it could slip through.
+    """
     route = timetable.route
     driving = route.drive_seconds * 0.45
     return StormDrill(
         centre=route.path.at(route.clock.mile_at(driving)),
-        peak=departure + timedelta(seconds=timetable.schedule.elapsed(driving)),
-        radius_miles=min(max(route.miles * 0.11, 15.0), 110.0),
+        peak=trip.departure + timedelta(seconds=timetable.schedule.elapsed(driving)),
+        radius_miles=min(max(route.miles * 0.11, trip.interval_miles), 110.0),
     )

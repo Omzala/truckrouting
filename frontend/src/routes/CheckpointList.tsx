@@ -2,10 +2,14 @@ import { BedDouble, Coffee } from 'lucide-react';
 
 import type { Checkpoint, Rest, Route, TripPlan } from '../api/types';
 import { describeWeather, formatDayClock, formatDuration, formatNumber } from '../lib/format';
+import { CLOSEST_INTERVAL } from '../trip/tripRequest';
 import { CheckpointCard } from './CheckpointCard';
 import styles from './CheckpointList.module.css';
 import { ConditionIcon } from './ConditionIcon';
 import { RiskChip } from './RiskChip';
+
+/** With fewer checkpoints than this, it is worth looking closer. */
+const FEW_CHECKPOINTS = 6;
 
 interface Props {
   route: Route;
@@ -14,13 +18,15 @@ interface Props {
   pointed: number | null;
   onHover: (index: number | null) => void;
   onOpen: (index: number) => void;
+  /** Plans the trip again with the closest spacing. */
+  onCheckCloser: () => void;
 }
 
 type Stop =
   { seconds: number; index: number; checkpoint: Checkpoint } | { seconds: number; rest: Rest };
 
 /** Every checkpoint in driving order, with the rest stops between them. */
-export function CheckpointList({ route, plan, pointed, onHover, onOpen }: Props) {
+export function CheckpointList({ route, plan, pointed, onHover, onOpen, onCheckCloser }: Props) {
   const stops: Stop[] = [
     ...route.checkpoints.map((checkpoint, index) => ({
       seconds: checkpoint.elapsed_seconds,
@@ -35,6 +41,14 @@ export function CheckpointList({ route, plan, pointed, onHover, onOpen }: Props)
       <h2 className={styles.heading}>
         {route.checkpoints.length} checkpoints on route {route.id}
       </h2>
+      {route.checkpoints.length < FEW_CHECKPOINTS && plan.interval_miles > CLOSEST_INTERVAL && (
+        <p className={styles.hint}>
+          A small storm could fit between checkpoints {plan.interval_miles} miles apart.{' '}
+          <button type="button" onClick={onCheckCloser}>
+            Check every {CLOSEST_INTERVAL} miles
+          </button>
+        </p>
+      )}
       <ol
         className={styles.list}
         onPointerLeave={() => {
