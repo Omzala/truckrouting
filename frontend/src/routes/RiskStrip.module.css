@@ -1,0 +1,32 @@
+.strip {
+  display: flex;
+  overflow: hidden;
+  height: 10px;
+  gap: 2px;
+  border-radius: 5px;
+}
+
+.strip span {
+  flex-basis: 0;
+  min-width: 2px;
+}
+
+.strip [data-level='low'] {
+  background: var(--risk-low);
+}
+
+.strip [data-level='moderate'] {
+  background: var(--risk-moderate);
+}
+
+.strip [data-level='high'] {
+  background: var(--risk-high);
+}
+
+.strip [data-level='severe'] {
+  background: var(--risk-severe);
+}
+
+.strip [data-level='no_travel'] {
+  background: var(--risk-no_travel);
+}

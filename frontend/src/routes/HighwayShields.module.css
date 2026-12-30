@@ -1,0 +1,14 @@
+.row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.shield {
+  width: 34px;
+  height: 34px;
+}
+
+.local {
+  font-weight: 600;
+}

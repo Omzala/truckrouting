@@ -1,0 +1,37 @@
+.legend,
+.timeline {
+  position: absolute;
+  z-index: 5;
+}
+
+.legend {
+  top: 14px;
+  right: 14px;
+}
+
+.timeline {
+  right: 14px;
+  bottom: 14px;
+  left: 14px;
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+/* Keep the map's credits visible above the timeline. */
+.timeline ~ :global(*) :global(.maplibregl-ctrl-bottom-right) {
+  bottom: 120px;
+}
+
+@media (max-width: 560px) {
+  .legend {
+    top: 8px;
+    right: 8px;
+    left: 8px;
+  }
+
+  .timeline {
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
+  }
+}

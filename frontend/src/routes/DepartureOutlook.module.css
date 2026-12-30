@@ -1,0 +1,100 @@
+.outlook {
+  display: grid;
+  gap: 8px;
+}
+
+.outlook h2 {
+  font-size: 1.0625rem;
+}
+
+.outlook p {
+  color: var(--ink-soft);
+}
+
+.chart {
+  position: relative;
+  display: flex;
+  height: 64px;
+  align-items: flex-end;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.column {
+  display: flex;
+  height: 100%;
+  flex: 1;
+  flex-direction: column-reverse;
+  padding: 0 1.5px;
+  border-radius: 4px 4px 0 0;
+}
+
+.column[data-chosen='true'] {
+  background: var(--sunk);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+.column i {
+  display: block;
+}
+
+.column i[data-level='low'] {
+  height: 4px;
+  background: var(--risk-low);
+}
+
+.column i[data-level='high'] {
+  background: var(--risk-high);
+}
+
+.column i[data-level='severe'] {
+  background: var(--risk-severe);
+}
+
+.column i[data-level='no_travel'] {
+  background: var(--risk-no_travel);
+}
+
+/* The slider lies over the columns. It is what the pointer and the keyboard operate. */
+.chart input {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  inset: 0;
+  opacity: 0;
+}
+
+.chart:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.hours {
+  display: flex;
+  justify-content: space-between;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+
+.choice {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 600;
+}
+
+.choice button {
+  flex: none;
+  height: 40px;
+  padding: 0 14px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  background: var(--paper);
+  font-weight: 700;
+}
+
+.choice button:hover:enabled {
+  background: var(--sunk);
+}

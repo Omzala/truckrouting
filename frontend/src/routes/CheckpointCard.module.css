@@ -1,0 +1,61 @@
+.card {
+  display: grid;
+  width: 272px;
+  padding: 13px 14px;
+  gap: 8px;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  line-height: 1.3;
+}
+
+.card header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.card header strong {
+  font-size: 1.0625rem;
+}
+
+.card header p,
+.note {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+.eta {
+  font-weight: 600;
+}
+
+.card table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.card th,
+.card td {
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+  font-weight: 400;
+  text-align: left;
+}
+
+.card th {
+  width: 48px;
+  color: var(--ink-soft);
+}
+
+.card small {
+  color: var(--ink-soft);
+}
+
+.card td:last-child {
+  text-align: right;
+}
+
+.card td[data-level]:not([data-level='low']) {
+  font-weight: 700;
+}

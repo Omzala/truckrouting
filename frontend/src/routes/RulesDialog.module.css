@@ -1,0 +1,71 @@
+.dialog {
+  max-width: min(660px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  color: var(--ink);
+}
+
+.dialog::backdrop {
+  background: rgb(8 18 16 / 0.55);
+}
+
+.content {
+  display: grid;
+  padding: 22px 24px;
+  gap: 12px;
+}
+
+.content h2 {
+  font-size: 1.375rem;
+}
+
+.content h3 {
+  margin-top: 6px;
+}
+
+.content ul {
+  padding-left: 1.2em;
+  list-style: disc;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.content table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.content th,
+.content td {
+  padding: 9px 8px 9px 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.content tbody th {
+  font-weight: 600;
+}
+
+.content form button {
+  height: 44px;
+  padding: 0 22px;
+  margin-top: 4px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: var(--sign);
+  color: var(--sign-ink);
+  font-weight: 700;
+}
+
+.content form button:hover {
+  background: var(--sign-hover);
+}

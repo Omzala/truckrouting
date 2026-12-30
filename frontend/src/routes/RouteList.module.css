@@ -1,0 +1,174 @@
+.list {
+  display: grid;
+  gap: 8px;
+}
+
+/* An overhead guide sign, with the small tab that carries an exit number on a real one. */
+.post {
+  --board: var(--sign);
+  --lettering: var(--sign-ink);
+  --lettering-soft: var(--sign-ink-soft);
+
+  display: grid;
+  justify-items: end;
+  margin-bottom: 6px;
+}
+
+/* No route is safe: a black and white regulatory sign, the kind that forbids. */
+.post[data-safe='false'] {
+  --board: #ffffff;
+  --lettering: #14100f;
+  --lettering-soft: #4b4443;
+}
+
+.tab {
+  position: relative;
+  z-index: 1;
+  margin-right: 14px;
+  margin-bottom: -3px;
+  padding: 7px 14px 5px;
+  border-radius: 9px 9px 0 0;
+  background: var(--board);
+  color: var(--lettering);
+  box-shadow:
+    inset 0 0 0 2px var(--board),
+    inset 0 0 0 4px var(--lettering);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.post[data-safe='false'] .tab {
+  background: #b8173a;
+  box-shadow:
+    inset 0 0 0 2px #b8173a,
+    inset 0 0 0 4px #ffffff;
+  color: #ffffff;
+}
+
+.sign {
+  display: grid;
+  width: 100%;
+  padding: 17px 19px 16px;
+  border: 0;
+  border-radius: 15px;
+  background: var(--board);
+  color: var(--lettering);
+  box-shadow:
+    inset 0 0 0 4px var(--board),
+    inset 0 0 0 7px var(--lettering),
+    var(--shadow);
+  gap: 11px;
+  text-align: left;
+}
+
+.signTop,
+.routeTop {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.letter {
+  display: grid;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 7px;
+  background: var(--sunk);
+  color: var(--ink);
+  font-size: 1.125rem;
+  font-weight: 800;
+}
+
+.sign .letter {
+  background: var(--lettering);
+  color: var(--board);
+}
+
+.destination {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.destination span:last-child {
+  flex: none;
+}
+
+.times {
+  display: grid;
+  align-items: baseline;
+  column-gap: 12px;
+  grid-template-columns: auto 1fr;
+}
+
+.times strong {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.times small {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  grid-column: 1 / -1;
+}
+
+.sign .times small {
+  color: var(--lettering-soft);
+}
+
+/* The risk colours were chosen for a plain background, so they get one on the sign. */
+.stripFrame {
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--paper);
+}
+
+.post[data-safe='false'] .stripFrame {
+  padding: 0;
+  background: none;
+}
+
+.why {
+  font-size: 1rem;
+  line-height: 1.35;
+}
+
+.route {
+  display: grid;
+  padding: 13px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  gap: 9px;
+  text-align: left;
+}
+
+.route:hover {
+  border-color: var(--line-strong);
+}
+
+.route[aria-pressed='true'] {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 1.5px var(--ink);
+}
+
+.route[aria-pressed='true'] .letter {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.miles {
+  margin-left: auto;
+  font-weight: 700;
+}
+
+.hazards {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}

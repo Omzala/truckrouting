@@ -1,0 +1,174 @@
+.legend {
+  width: 348px;
+  padding: 6px 6px 9px;
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+
+.layers {
+  display: grid;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--sunk);
+  gap: 2px;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+}
+
+.layers button {
+  height: 34px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.layers button:hover {
+  color: var(--ink);
+}
+
+.layers button[aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgb(16 33 31 / 0.25);
+  font-weight: 700;
+}
+
+.scale {
+  display: grid;
+  padding: 11px 6px 0;
+  gap: 2px;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+}
+
+.scale li {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  font-size: 0.8125rem;
+  line-height: 1.15;
+}
+
+.scale i {
+  height: 9px;
+}
+
+.scale li:first-child i {
+  border-radius: 4px 0 0 4px;
+}
+
+.scale li:last-child i {
+  border-radius: 0 4px 4px 0;
+}
+
+.scale i[data-level='low'] {
+  background: var(--risk-low);
+}
+
+.scale i[data-level='moderate'] {
+  background: var(--risk-moderate);
+}
+
+.scale i[data-level='high'] {
+  background: var(--risk-high);
+}
+
+.scale i[data-level='severe'] {
+  background: var(--risk-severe);
+}
+
+.scale i[data-level='no_travel'] {
+  background: var(--risk-no_travel);
+}
+
+.scale small {
+  color: var(--ink-soft);
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.status {
+  min-height: 1.3em;
+  margin: 9px 6px 0;
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  line-height: 1.3;
+}
+
+.status button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* On a phone the names go inside the colours, to leave more of the map visible. */
+@media (max-width: 560px) {
+  .legend {
+    width: 100%;
+    padding: 5px;
+  }
+
+  .layers button {
+    height: 36px;
+  }
+
+  .scale {
+    padding: 5px 0 0;
+  }
+
+  .scale li {
+    position: relative;
+    justify-items: center;
+    padding: 4px 0;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  .scale i {
+    position: absolute;
+    z-index: -1;
+    height: 100%;
+    inset: 0;
+  }
+
+  .scale li:has([data-level='low']) {
+    color: var(--on-low);
+  }
+
+  .scale li:has([data-level='moderate']) {
+    color: var(--on-moderate);
+  }
+
+  .scale li:has([data-level='high']) {
+    color: var(--on-high);
+  }
+
+  .scale li:has([data-level='severe']) {
+    color: var(--on-severe);
+  }
+
+  .scale li:has([data-level='no_travel']) {
+    color: var(--on-no_travel);
+  }
+
+  .scale small {
+    color: inherit;
+  }
+
+  .scale li {
+    isolation: isolate;
+  }
+
+  .status {
+    display: none;
+  }
+}

@@ -1,0 +1,186 @@
+.wrap {
+  position: relative;
+  height: 100%;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+}
+
+/* The map library's own controls, in our colours. */
+.wrap :global(.maplibregl-ctrl-group) {
+  overflow: hidden;
+  border-radius: var(--radius-small);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+
+.wrap :global(.maplibregl-ctrl-group button) {
+  width: 36px;
+  height: 36px;
+}
+
+.wrap :global(.maplibregl-ctrl-group button + button) {
+  border-top-color: var(--line);
+}
+
+:global(:root[data-theme='dark']) .wrap :global(.maplibregl-ctrl-icon) {
+  filter: invert(1);
+}
+
+.wrap :global(.maplibregl-ctrl-attrib) {
+  background: color-mix(in srgb, var(--paper) 80%, transparent);
+  color: var(--ink-soft);
+  font: 0.75rem/1.3 var(--font);
+}
+
+.wrap :global(.maplibregl-ctrl-attrib a) {
+  color: inherit;
+}
+
+:global(:root[data-theme='dark']) .wrap :global(.maplibregl-ctrl-attrib-button) {
+  filter: invert(1);
+}
+
+.origin {
+  width: 18px;
+  height: 18px;
+  border: 5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 0 0 2px var(--paper);
+}
+
+/* A pin whose point is on the destination. The library moves the outer element with `transform`,
+   so the shape has to be turned on an inner one. */
+.destination {
+  padding-bottom: 5px;
+}
+
+.destination i {
+  display: block;
+  width: 24px;
+  height: 24px;
+  border: 7px solid var(--ink);
+  border-radius: 50% 50% 50% 0;
+  background: var(--paper);
+  box-shadow: 0 0 0 2px var(--paper);
+  transform: rotate(-45deg);
+}
+
+.callout {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 9px 4px 4px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.25),
+    0 3px 10px rgb(0 0 0 / 0.2);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.callout b {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 5px;
+  background: var(--sunk);
+  font-weight: 800;
+}
+
+.callout[data-selected] {
+  z-index: 2;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.callout[data-selected] b {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.truck {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  place-items: center;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--ink-soft);
+  box-shadow: 0 1px 5px rgb(0 0 0 / 0.4);
+  pointer-events: none;
+}
+
+.truck svg {
+  display: none;
+  width: 20px;
+  fill: none;
+  stroke: #ffffff;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.truck[data-selected] {
+  z-index: 3;
+  width: 36px;
+  height: 36px;
+  background: var(--sign);
+  border: 3px solid #ffffff;
+}
+
+.truck[data-selected] svg {
+  display: block;
+}
+
+.truck[data-selected][data-state='resting'] {
+  background: var(--service);
+}
+
+.popup {
+  z-index: 4;
+}
+
+.popup :global(.maplibregl-popup-content) {
+  padding: 0;
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  font: inherit;
+  pointer-events: none;
+}
+
+.popup:global(.maplibregl-popup-anchor-top) :global(.maplibregl-popup-tip),
+.popup:global(.maplibregl-popup-anchor-top-left) :global(.maplibregl-popup-tip),
+.popup:global(.maplibregl-popup-anchor-top-right) :global(.maplibregl-popup-tip) {
+  border-bottom-color: var(--paper);
+}
+
+.popup:global(.maplibregl-popup-anchor-bottom) :global(.maplibregl-popup-tip),
+.popup:global(.maplibregl-popup-anchor-bottom-left) :global(.maplibregl-popup-tip),
+.popup:global(.maplibregl-popup-anchor-bottom-right) :global(.maplibregl-popup-tip) {
+  border-top-color: var(--paper);
+}
+
+.popup:global(.maplibregl-popup-anchor-left) :global(.maplibregl-popup-tip) {
+  border-right-color: var(--paper);
+}
+
+.popup:global(.maplibregl-popup-anchor-right) :global(.maplibregl-popup-tip) {
+  border-left-color: var(--paper);
+}
+
+/* Phones show these details in the checkpoint list instead. */
+@media (max-width: 560px) {
+  .popup {
+    display: none;
+  }
+}

@@ -1,0 +1,5 @@
+.message {
+  max-width: 42ch;
+  padding: 32px;
+  color: var(--ink-soft);
+}
