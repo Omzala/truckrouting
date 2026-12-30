@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import type { Place } from '../api/types';
 import { TripForm } from './TripForm';
@@ -39,6 +39,10 @@ beforeEach(() => {
           }),
     ),
   );
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 function renderForm() {
@@ -101,6 +105,36 @@ test.each(['{Tab}', '{Enter}'])(
     expect(onSubmit).not.toHaveBeenCalled();
   },
 );
+
+test('leaves as soon as possible by the clock where the trip starts, until a time is picked', async () => {
+  // The tests run on UTC. Texas is six hours behind that, and Georgia five.
+  vi.useFakeTimers({ now: new Date('2026-12-30T18:05:00Z'), toFake: ['Date'] });
+  const user = userEvent.setup();
+  const onSubmit = renderForm();
+  const from = screen.getByRole('combobox', { name: 'From' });
+  const departure = screen.getByLabelText('Departure');
+  const choose = async (place: RegExp) => {
+    await user.clear(from);
+    await user.type(from, 'dallas');
+    await user.click(await screen.findByRole('option', { name: place }));
+  };
+  await choose(/Dallas, TX/);
+  expect(departure).toHaveValue('2026-12-30T12:15');
+  await choose(/Dallas, GA/);
+  expect(departure).toHaveValue('2026-12-30T13:15');
+
+  fireEvent.change(departure, { target: { value: '2026-12-31T06:00' } });
+  await choose(/Dallas, TX/);
+  expect(departure).toHaveValue('2026-12-31T06:00');
+
+  await user.click(screen.getByRole('button', { name: 'Now' }));
+  await user.type(screen.getByRole('combobox', { name: 'To' }), 'dallas');
+  await user.click(screen.getByRole('button', { name: 'Plan trip' }));
+  await waitFor(() => {
+    expect(onSubmit).toHaveBeenCalledOnce();
+  });
+  expect(onSubmit.mock.calls[0]?.[0].departure).toBe('2026-12-30T12:15');
+});
 
 test('planning before the places are found waits for them', async () => {
   const user = userEvent.setup();

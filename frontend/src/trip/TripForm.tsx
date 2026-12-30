@@ -2,6 +2,7 @@ import { ArrowUpDown, LocateFixed } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 
 import { fetchPlaceAt } from '../api/queries';
+import type { Place } from '../api/types';
 import { formatZone } from '../lib/format';
 import { LoadField } from './LoadField';
 import { PlaceInput, type PlaceInputHandle } from './PlaceInput';
@@ -39,6 +40,8 @@ export function TripForm({
   const id = useId();
   const from = useRef<PlaceInputHandle>(null);
   const to = useRef<PlaceInputHandle>(null);
+  /** False until a time is picked. A trip that is opened again has one. */
+  const [hasChosenTime, setHasChosenTime] = useState(draft.origin !== null);
   const [wasSubmitted, setWasSubmitted] = useState(false);
   const [isFindingPlaces, setIsFindingPlaces] = useState(false);
   const [openedAt] = useState(() => new Date());
@@ -53,6 +56,13 @@ export function TripForm({
         }
       : {};
 
+  /**
+   * Until a time is picked, the trip leaves as soon as possible by the clock where it starts. The
+   * driver's own clock can be hours behind that, which would be a time that has already passed.
+   */
+  const startingAt = (origin: Place | null): Partial<TripDraft> =>
+    origin && !hasChosenTime ? { origin, departure: nextDeparture(origin.timezone) } : { origin };
+
   /** Someone who types fast gets here before their places are found, so this waits for them. */
   const submit = async () => {
     setWasSubmitted(true);
@@ -62,7 +72,7 @@ export function TripForm({
       to.current?.settle(),
     ]);
     setIsFindingPlaces(false);
-    const trip = toRequest({ ...draft, origin, destination });
+    const trip = toRequest({ ...draft, ...startingAt(origin), destination });
     if (trip) onSubmit(trip);
   };
 
@@ -83,13 +93,13 @@ export function TripForm({
           placeholder="Town, address or truck stop"
           value={draft.origin}
           onChange={(origin) => {
-            onChange({ origin });
+            onChange(startingAt(origin));
           }}
           error={errors.origin}
           action={
             <LocateButton
               onLocate={(origin) => {
-                onChange({ origin });
+                onChange(startingAt(origin));
               }}
             />
           }
@@ -109,7 +119,7 @@ export function TripForm({
           className={styles.swap}
           aria-label="Swap start and destination"
           onClick={() => {
-            onChange({ origin: draft.destination, destination: draft.origin });
+            onChange({ ...startingAt(draft.destination), destination: draft.origin });
           }}
         >
           <ArrowUpDown size={17} aria-hidden="true" />
@@ -131,6 +141,7 @@ export function TripForm({
             aria-invalid={errors.departure ? true : undefined}
             aria-describedby={`${id}-departure-note`}
             onChange={(event) => {
+              setHasChosenTime(true);
               onChange({ departure: event.target.value });
             }}
           />
@@ -138,6 +149,7 @@ export function TripForm({
             type="button"
             className={styles.now}
             onClick={() => {
+              setHasChosenTime(false);
               onChange({ departure: nextDeparture(originZone) });
             }}
           >
@@ -230,7 +242,7 @@ function Option({
   );
 }
 
-function LocateButton({ onLocate }: { onLocate: (place: TripDraft['origin']) => void }) {
+function LocateButton({ onLocate }: { onLocate: (place: Place | null) => void }) {
   const [status, setStatus] = useState<'idle' | 'locating' | 'failed'>('idle');
 
   const locate = () => {

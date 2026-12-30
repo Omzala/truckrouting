@@ -32,6 +32,17 @@ test('a fast typist on a slow connection gets the trip they asked for', async ({
   await expect(app.getByText('This is not a real forecast.')).toBeVisible();
 });
 
+test.describe('for someone on the West Coast', () => {
+  test.use({ timezoneId: 'America/Los_Angeles' });
+
+  test('a trip from Chicago does not start in the past', async ({ app }) => {
+    await app.getByRole('combobox', { name: 'From' }).fill('chicago, il');
+    await app.getByRole('combobox', { name: 'To', exact: true }).fill('denver, co');
+    await app.getByRole('button', { name: 'Plan trip' }).click();
+    await expect(app.getByText('Best route', { exact: true })).toBeVisible();
+  });
+});
+
 test('opening a checkpoint moves the forecast to the moment the truck is there', async ({
   app,
 }) => {
