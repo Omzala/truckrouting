@@ -20,6 +20,8 @@ _TOP_SPEED_MPH = 65
 # "I 80 West", "US 30", "IL 53", and Canada's "401" and "Highway 402".
 _HIGHWAY = re.compile(r"^(I|US|[A-Z]{2}) ?-?(\d+[A-Z]?)\b")
 _NUMBER_ONLY = re.compile(r"^(?:Highway )?(\d{1,3})$")
+# New York gives stretches of road an inventory number, such as "NY 984C". It is on no road sign.
+_NOT_ON_SIGNS = re.compile(r"^NY 9\d\d[A-Z]\b")
 _MIN_SHARE_TO_NAME = 0.08
 _MAX_HIGHWAYS_NAMED = 3
 
@@ -75,7 +77,7 @@ def main_highways(sections: Iterable[tuple[Iterable[str], float]]) -> tuple[str,
 
 def _best_highway(names: Iterable[str]) -> str | None:
     """Where several numbers share a road, drivers use the interstate's, then the US route's."""
-    names = [name.strip() for name in names]
+    names = [name.strip() for name in names if not _NOT_ON_SIGNS.match(name)]
     found = [f"{m[1]}-{m[2]}" for name in names if (m := _HIGHWAY.match(name))]
     found += [f"HWY-{m[1]}" for name in names if (m := _NUMBER_ONLY.match(name))]
     return min(found, key=lambda h: (not h.startswith("I-"), not h.startswith("US-")), default=None)

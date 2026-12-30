@@ -139,3 +139,13 @@ def test_routes_are_named_after_their_longest_highways_in_driving_order():
 def test_canadian_highways_have_numbers_only():
     sections = [(["401", "Macdonald-Cartier Freeway"], 112), (["402", "Highway 402"], 61)]
     assert main_highways(sections) == ("HWY-401", "HWY-402")
+
+
+def test_numbers_that_are_on_no_road_sign_are_left_out():
+    sections = [
+        (["NY 984C"], 137),
+        (["I 81 North"], 68),
+        (["NY 17 West"], 60),
+        (["I 90 West"], 136),
+    ]
+    assert main_highways(sections) == ("I-81", "NY-17", "I-90")
