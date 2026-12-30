@@ -17,9 +17,15 @@
   margin: 0 auto;
 }
 
-/* Keep the map's credits visible above the timeline. */
-.timeline ~ :global(*) :global(.maplibregl-ctrl-bottom-right) {
-  bottom: 120px;
+/* The map data's licence requires its credits to be visible, so lift them above the timeline. */
+.hasTimeline :global(.maplibregl-ctrl-bottom-right) {
+  bottom: 112px;
+}
+
+@media (max-width: 1180px) {
+  .hasTimeline :global(.maplibregl-ctrl-bottom-right) {
+    bottom: 134px;
+  }
 }
 
 @media (max-width: 560px) {

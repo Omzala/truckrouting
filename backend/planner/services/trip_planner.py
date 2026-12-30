@@ -66,6 +66,7 @@ class TripPlan:
     safer_departure: DepartureOption | None
     corridor: Corridor
     routing_source: str
+    routes_are_for_trucks: bool
     weather_source: str
     is_simulated: bool
 
@@ -75,8 +76,24 @@ class TripPlanner:
         self._route_finder = route_finder
         self._forecasts = forecasts
 
+    def routes(self, trip: Trip) -> FoundRoutes:
+        """The ways to make this trip, before anything is known about the weather.
+
+        Roads change slowly, so trying another departure time or load reuses the routes. Weight is
+        rounded up to the next 5,000 lb. Similar loads then share an answer, and no truck is ever
+        routed over a bridge that is only good for a lighter one.
+        """
+        weight_class = math.ceil(trip.load_lb / 5_000) * 5_000
+        ends = "/".join(f"{x:.4f}" for x in (*trip.origin, *trip.destination))
+        key = f"routes/{ends}/{weight_class}"
+        found: FoundRoutes | None = cache.get(key)
+        if found is None:
+            found = self._route_finder.find(trip.origin, trip.destination, weight_class)
+            cache.set(key, found, ROUTE_CACHE_SECONDS)
+        return found
+
     def plan(self, trip: Trip) -> TripPlan:
-        found = self._routes_for(trip)
+        found = self.routes(trip)
         timetables = [
             build_timetable(
                 route,
@@ -108,11 +125,14 @@ class TripPlanner:
             outlook=outlook,
             safer_departure=safer_departure(outlook),
             corridor=Corridor(
-                build_corridor([route.path for route in found.routes]), trip.departure, storm
+                build_corridor([r.path for r in found.routes], forecasts.source.heatmap_cells),
+                trip.departure,
+                storm,
             ),
             routing_source=found.source,
-            weather_source=forecasts.source,
-            is_simulated=forecasts.is_simulated,
+            routes_are_for_trucks=found.for_trucks,
+            weather_source=forecasts.source.name,
+            is_simulated=forecasts.source.is_simulated,
         )
 
     def corridor_forecast(self, corridor: Corridor) -> CorridorForecast:
@@ -122,23 +142,8 @@ class TripPlanner:
             positions, corridor.start, corridor.start + timedelta(hours=FORECAST_HOURS)
         )
         return CorridorForecast(
-            corridor, [forecasts.by_position[p] for p in positions], forecasts.source
+            corridor, [forecasts.by_position[p] for p in positions], forecasts.source.name
         )
-
-    def _routes_for(self, trip: Trip) -> FoundRoutes:
-        """Roads change slowly, so trying another departure time or load reuses the routes.
-
-        Weight is rounded up to the next 5,000 lb. Similar loads then share an answer, and no truck
-        is ever routed over a bridge that is only good for a lighter one.
-        """
-        weight_class = math.ceil(trip.load_lb / 5_000) * 5_000
-        ends = "/".join(f"{x:.4f}" for x in (*trip.origin, *trip.destination))
-        key = f"routes/{ends}/{weight_class}"
-        found: FoundRoutes | None = cache.get(key)
-        if found is None:
-            found = self._route_finder.find(trip.origin, trip.destination, weight_class)
-            cache.set(key, found, ROUTE_CACHE_SECONDS)
-        return found
 
     def _weather(self, storm: StormDrill | None) -> ForecastService:
         return ForecastService([storm]) if storm else self._forecasts

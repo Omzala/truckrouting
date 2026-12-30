@@ -69,11 +69,11 @@ const notifyPlaying = () => {
   });
 };
 
-/** The hour, rounded to `1 / perHour`, for showing as text. */
-export function useClockHour(perHour: number): number {
+/** The hour, down to the last whole minute, for showing as text. Clocks never round up. */
+export function useClockHour(): number {
   return useSyncExternalStore(
     (onChange) => clock.subscribe(onChange),
-    () => Math.round(hour * perHour) / perHour,
+    () => Math.floor(hour * 60 + 1e-6) / 60,
   );
 }
 

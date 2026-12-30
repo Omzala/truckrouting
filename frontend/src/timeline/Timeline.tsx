@@ -47,7 +47,7 @@ export function Timeline({ plan, journey }: { plan: TripPlan; journey: Journey }
 }
 
 function Readout({ plan, journey }: { plan: TripPlan; journey: Journey }) {
-  const hour = useClockHour(60);
+  const hour = useClockHour();
   const now = new Date(Date.parse(plan.departure) + hour * HOUR * 1000);
   const truck = truckAt(journey, hour * HOUR);
   const checkpoint = checkpointAt(journey.route, truck.mile);

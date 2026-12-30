@@ -63,6 +63,31 @@ def valhalla_answer(*trips: dict) -> dict:
     return {"trip": trips[0], "alternates": [{"trip": t} for t in trips[1:]]}
 
 
+def osrm_answer(*roads: Sequence[Coordinate], mph: Sequence[float] | None = None) -> dict:
+    return {
+        "code": "Ok",
+        "routes": [
+            _osrm_route(points, speed)
+            for points, speed in zip(roads, mph or [60] * len(roads), strict=True)
+        ],
+    }
+
+
+def _osrm_route(points: Sequence[Coordinate], mph: float) -> dict:
+    """OSRM sends a shape per step and a last step, "arrive", that stays where it is."""
+    steps = [
+        {
+            "geometry": encode_polyline([a, b], 6),
+            "distance": distance_miles(a, b) * METERS_PER_MILE,
+            "duration": distance_miles(a, b) / mph * 3600,
+            "ref": "I 80; US 6",
+        }
+        for a, b in itertools.pairwise(points)
+    ]
+    end = encode_polyline([points[-1]] * 2, 6)
+    return {"legs": [{"steps": [*steps, {"geometry": end, "distance": 0, "duration": 0}]}]}
+
+
 def open_meteo(
     request: httpx.Request,
     *,

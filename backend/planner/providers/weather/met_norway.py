@@ -31,6 +31,7 @@ _SNOW_BELOW_C = 1.0
 class MetNorway:
     name = "MET Norway"
     is_simulated = False
+    heatmap_cells = 90  # five seconds' worth of requests
 
     def __init__(self, client: JsonClient) -> None:
         self._client = client

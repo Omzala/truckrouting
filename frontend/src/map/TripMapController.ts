@@ -30,6 +30,7 @@ import {
   CHECKPOINT_LAYER,
   ROUTE_HIT_LAYER,
   setPointedCheckpoint,
+  setPreviewData,
   setSelectedRoute,
   setTripData,
 } from './tripLayers';
@@ -67,6 +68,7 @@ export class TripMapController {
 
   private theme: Theme;
   private journeys: Journey[] = [];
+  private preview: LonLat[][] = [];
   private selected = '';
   private pointed: number | null = null;
   private heatmapContent: HeatmapContent | null = null;
@@ -144,6 +146,12 @@ export class TripMapController {
           .addTo(this.map),
       );
     }
+  }
+
+  /** Draws routes whose risk is not known yet. */
+  setPreview(lines: LonLat[][]): void {
+    this.preview = lines;
+    if (this.isStyleReady) setPreviewData(this.map, lines);
   }
 
   setTrip(journeys: Journey[]): void {
@@ -234,6 +242,7 @@ export class TripMapController {
     this.heatmap.setContent(this.heatmapContent);
     addTripLayers(map, this.theme, readRiskColors());
     setTripData(map, this.journeys);
+    setPreviewData(map, this.preview);
     if (this.selected) {
       setSelectedRoute(map, this.selected);
       setPointedCheckpoint(map, this.selected, this.pointed);

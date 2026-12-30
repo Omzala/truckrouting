@@ -1,10 +1,8 @@
-import itertools
-
 import httpx
 import pytest
 
-from planner.domain.geo import Coordinate, encode_polyline
-from planner.providers.errors import NoRouteError, UpstreamError
+from planner.domain.geo import Coordinate
+from planner.providers.errors import NoRouteError, UnsupportedError, UpstreamError
 from planner.providers.http import JsonClient
 from planner.providers.routing.base import Waypoint, main_highways
 from planner.providers.routing.osrm import Osrm
@@ -45,7 +43,8 @@ def test_valhalla_is_told_the_truck_weight_in_tonnes(valhalla, upstream):
     sent = fakes.sent_json(route.calls.last.request)
     assert sent["costing"] == "truck"
     # A 34,000 lb empty truck plus 46,000 lb of load is the 80,000 lb legal limit: 36.29 tonnes.
-    assert sent["costing_options"]["truck"] == {"weight": 36.29, "top_speed": 105}
+    # Nothing else: a `top_speed` would make Valhalla avoid interstates.
+    assert sent["costing_options"]["truck"] == {"weight": 36.29}
 
 
 def test_valhalla_passes_through_a_waypoint_in_the_right_direction(valhalla, upstream):
@@ -59,34 +58,57 @@ def test_valhalla_passes_through_a_waypoint_in_the_right_direction(valhalla, ups
     assert middle["search_filter"] == {"min_road_class": "trunk"}
 
 
-@pytest.mark.parametrize(("code", "expected"), [(442, NoRouteError), (171, NoRouteError),
-                                                (199, UpstreamError)])  # fmt: skip
+def test_valhalla_drives_a_long_detour_in_two_halves(valhalla, upstream):
+    """Chicago to Denver fits within the server's distance limit, but not by way of Topeka."""
+    chicago, topeka = Coordinate(41.88, -87.63), Coordinate(39.05, -95.68)
+    route = upstream.post("https://valhalla.test/route").mock(
+        side_effect=[
+            httpx.Response(200, json=fakes.valhalla_answer(fakes.valhalla_trip(road, 60, name)))
+            for road, name in (
+                (fakes.road(chicago, topeka), "I 72 West"),
+                (fakes.road(topeka, DENVER), "I 70 West"),
+            )
+        ]
+    )
+    whole = valhalla.via(chicago, Waypoint(topeka, 260, main_roads_only=True), DENVER, 40_000)
+    assert [len(fakes.sent_json(c.request)["locations"]) for c in route.calls] == [2, 2]
+    assert (whole.path.points[0], whole.path.points[-1]) == (chicago, DENVER)
+    assert whole.highways == ("I-72", "I-70")
+    assert whole.drive_seconds == pytest.approx(whole.miles / 60 * 3600, rel=1e-3)
+
+
+def test_valhalla_declines_trips_beyond_its_limit_without_asking(valhalla, upstream):
+    with pytest.raises(UnsupportedError):
+        valhalla.alternatives(Coordinate(34.05, -118.24), Coordinate(40.71, -74.0), 40_000)
+    assert not upstream.calls
+
+
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [
+        (442, NoRouteError),
+        (171, NoRouteError),
+        (154, UnsupportedError),  # beyond the distance this server accepts
+        (199, UpstreamError),
+    ],
+)
 def test_valhalla_tells_no_route_apart_from_a_failure(valhalla, upstream, code, expected):
     upstream.post("https://valhalla.test/route").respond(400, json={"error_code": code})
     with pytest.raises(expected):
         valhalla.alternatives(OMAHA, DENVER, 40_000)
 
 
-def osrm_route(points, mph):
-    meters = 0.0
-    steps = []
-    for a, b in itertools.pairwise(points):
-        length = fakes.distance_miles(a, b) * fakes.METERS_PER_MILE
-        meters += length
-        steps.append({
-            "geometry": encode_polyline([a, b], 6),
-            "distance": length,
-            "duration": length / fakes.METERS_PER_MILE / mph * 3600,
-            "ref": "I 80; US 6",
-        })  # fmt: skip
-    arrive = {"geometry": encode_polyline([b, b], 6), "distance": 0, "duration": 0}
-    return {"legs": [{"steps": [*steps, arrive]}], "distance": meters}
+def test_valhalla_times_are_capped_at_truck_speed(valhalla, upstream):
+    trip = fakes.valhalla_trip(fakes.road(OMAHA, DENVER), mph=75)
+    upstream.post("https://valhalla.test/route").respond(json=fakes.valhalla_answer(trip))
+    (route,) = valhalla.alternatives(OMAHA, DENVER, 40_000)
+    assert route.miles / (route.drive_seconds / 3600) == pytest.approx(65, rel=1e-3)
 
 
 def test_osrm_times_are_capped_at_truck_speed(osrm, upstream):
     points = fakes.road(OMAHA, DENVER, spacing=50)
     upstream.get(url__startswith="https://osrm.test/route/v1/driving/").respond(
-        json={"code": "Ok", "routes": [osrm_route(points, mph=80), osrm_route(points, mph=50)]}
+        json=fakes.osrm_answer(points, points, mph=(80, 50))
     )
     fast, slow = osrm.alternatives(OMAHA, DENVER, 40_000)
     assert fast.miles / (fast.drive_seconds / 3600) == pytest.approx(65, rel=1e-3)

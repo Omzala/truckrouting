@@ -12,7 +12,7 @@ from planner.domain.assessment import CheckpointReport, RouteReport
 from planner.domain.corridor import FORECAST_HOURS
 from planner.domain.geo import Path, encode_polyline
 from planner.domain.outlook import DepartureOption
-from planner.domain.places import nearest_town, timezone_at
+from planner.domain.places import PlaceMatch, nearest_town, timezone_at
 from planner.domain.recommendation import Score
 from planner.domain.risk import (
     LOAD_RULES,
@@ -24,11 +24,26 @@ from planner.domain.risk import (
     wind_starts,
 )
 from planner.domain.weather import Weather
-from planner.providers.geocoding.base import PlaceMatch
+from planner.services.route_finder import FoundRoutes
 from planner.services.trip_planner import CorridorForecast, TripPlan
 
 GEOMETRY_PRECISION = 5  # about one metre
 ROUTE_IDS = "ABC"
+
+
+def routes(found: FoundRoutes) -> dict[str, Any]:
+    """Just enough to draw the routes while their weather is being checked."""
+    return {
+        "routes": [
+            {
+                "id": ROUTE_IDS[i],
+                "highways": route.highways,
+                "miles": round(route.miles, 1),
+                "geometry": encode_polyline(route.path.points, GEOMETRY_PRECISION),
+            }
+            for i, route in enumerate(found.routes)
+        ]
+    }
 
 
 def trip_plan(plan: TripPlan) -> dict[str, Any]:
@@ -42,6 +57,7 @@ def trip_plan(plan: TripPlan) -> dict[str, Any]:
         "interval_miles": trip.interval_miles,
         "sources": {
             "routing": plan.routing_source,
+            "routes_are_for_trucks": plan.routes_are_for_trucks,
             "weather": plan.weather_source,
             "weather_is_simulated": plan.is_simulated,
         },

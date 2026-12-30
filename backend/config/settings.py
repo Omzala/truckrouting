@@ -111,6 +111,7 @@ REST_FRAMEWORK = {
     "EXCEPTION_HANDLER": "planner.api.errors.handle",
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
     "DEFAULT_THROTTLE_RATES": {
+        "routes": "20/minute",
         "trips": "20/minute",
         "corridor": "30/minute",
         "places": "90/minute",

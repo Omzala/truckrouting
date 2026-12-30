@@ -15,7 +15,7 @@ KG_PER_LB = 0.45359237
 # A typical tractor (about 19,000 lb) with an empty 53-foot trailer (about 15,000 lb).
 EMPTY_TRUCK_LB = 34_000
 # Most fleets govern their trucks at 65 mph, whatever the posted limit.
-TOP_SPEED_MPH = 65
+_TOP_SPEED_MPH = 65
 
 _HIGHWAY = re.compile(r"^(I|US|[A-Z]{2}) ?-?(\d+[A-Z]?)\b")
 _MIN_SHARE_TO_NAME = 0.08
@@ -37,6 +37,8 @@ class Waypoint:
 
 class RoutingService(Protocol):
     name: str
+    knows_trucks: bool
+    """Whether it keeps trucks off roads they may not use."""
 
     def alternatives(
         self, origin: Coordinate, destination: Coordinate, load_lb: int
@@ -47,6 +49,11 @@ class RoutingService(Protocol):
         self, origin: Coordinate, waypoint: Waypoint, destination: Coordinate, load_lb: int
     ) -> Route:
         """The best route that passes through `waypoint`."""
+
+
+def truck_seconds(miles: float, seconds: float) -> float:
+    """The time a router gives for a stretch of road, or longer if a truck cannot go that fast."""
+    return max(seconds, miles / _TOP_SPEED_MPH * 3600)
 
 
 def main_highways(sections: Iterable[tuple[Iterable[str], float]]) -> tuple[str, ...]:

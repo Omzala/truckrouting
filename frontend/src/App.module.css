@@ -71,6 +71,13 @@
   color: var(--on-high);
 }
 
+.caution {
+  padding: 10px 14px;
+  border-radius: var(--radius-small);
+  background: var(--risk-moderate);
+  color: var(--on-moderate);
+}
+
 .sources {
   color: var(--ink-soft);
   font-size: 0.875rem;

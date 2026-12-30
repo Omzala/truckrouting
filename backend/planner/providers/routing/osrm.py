@@ -1,4 +1,4 @@
-"""OSRM, used when Valhalla is down. It routes cars, so truck speed is capped here."""
+"""OSRM, used when Valhalla is down. It routes cars, and knows nothing of truck restrictions."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from planner.domain.geo import METERS_PER_MILE, Coordinate, Path, decode_polylin
 from planner.domain.routes import DriveClock, Route
 from planner.providers.errors import NoRouteError, UpstreamError
 from planner.providers.http import JsonClient
-from planner.providers.routing.base import TOP_SPEED_MPH, Waypoint, main_highways
+from planner.providers.routing.base import Waypoint, main_highways, truck_seconds
 
 _SHAPE_PRECISION = 6
 _NO_ROUTE_CODES = frozenset({"NoRoute", "NoSegment"})
@@ -18,6 +18,7 @@ _NO_ROUTE_CODES = frozenset({"NoRoute", "NoSegment"})
 
 class Osrm:
     name = "OSRM"
+    knows_trucks = False
 
     def __init__(self, client: JsonClient) -> None:
         self._client = client
@@ -60,8 +61,8 @@ def _parse(route: dict[str, Any]) -> Route:
     last_index = -1
     for step, shape in zip(steps, shapes, strict=True):
         last_index += len(shape)
-        at_top_speed = step["distance"] / METERS_PER_MILE / TOP_SPEED_MPH * 3600
-        sections.append((path.mileposts[last_index], max(step["duration"], at_top_speed)))
+        seconds = truck_seconds(step["distance"] / METERS_PER_MILE, step["duration"])
+        sections.append((path.mileposts[last_index], seconds))
     return Route(
         path=path,
         clock=DriveClock.from_sections(sections),

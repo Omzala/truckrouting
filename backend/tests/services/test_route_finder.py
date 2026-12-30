@@ -1,6 +1,7 @@
 import pytest
 
 from planner.domain.geo import Coordinate, Path
+from planner.domain.places import nearest_town
 from planner.domain.routes import DriveClock, Route
 from planner.providers.errors import NoRouteError, UpstreamError
 from planner.services.route_finder import RouteFinder, choose_distinct, shared_share
@@ -19,9 +20,9 @@ def drive(*corners: Coordinate, mph: float = 60) -> Route:
 
 
 class FakeRouter:
-    name = "Fake"
-
-    def __init__(self, alternatives, via=()):
+    def __init__(self, alternatives, via=(), *, name="Fake", knows_trucks=True):
+        self.name = name
+        self.knows_trucks = knows_trucks
         self._alternatives = alternatives
         self._via = iter(via)
         self.waypoints = []
@@ -57,6 +58,8 @@ def test_looks_to_the_side_when_alternatives_are_missing():
     found = RouteFinder([router]).find(CHICAGO, DENVER, 40_000)
     assert len(found.routes) == 3
     assert len(router.waypoints) == 3
+    # Always real towns, which highways lead to: Topeka, then Sioux City or Sioux Falls, and so on.
+    assert all(nearest_town(w.position) for w in router.waypoints)
     assert all(w.main_roads_only for w in router.waypoints)
 
 
@@ -73,8 +76,10 @@ def test_shared_share_measures_overlap():
 
 def test_falls_back_to_the_next_service_when_one_is_down():
     down = FakeRouter(UpstreamError())
-    backup = FakeRouter([CENTRAL, SOUTH, NORTH])
-    assert len(RouteFinder([down, backup]).find(CHICAGO, DENVER, 40_000).routes) == 3
+    backup = FakeRouter([CENTRAL, SOUTH, NORTH], name="Cars", knows_trucks=False)
+    found = RouteFinder([down, backup]).find(CHICAGO, DENVER, 40_000)
+    assert len(found.routes) == 3
+    assert (found.source, found.for_trucks) == ("Cars", False)
 
 
 def test_no_truck_route_is_final_and_not_retried_with_a_car_router():

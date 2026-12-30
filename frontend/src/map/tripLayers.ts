@@ -11,6 +11,7 @@ import type { Feature, FeatureCollection } from 'geojson';
 
 import type { Checkpoint } from '../api/types';
 import { formatClock } from '../lib/format';
+import type { LonLat } from '../lib/geo';
 import type { Journey } from '../lib/journey';
 import type { RiskColors } from '../lib/risk';
 import type { Theme } from '../state/view';
@@ -19,7 +20,13 @@ import { FIRST_LABEL_LAYER } from './basemap';
 export const CHECKPOINT_LAYER = 'checkpoint';
 export const ROUTE_HIT_LAYER = 'route-hit';
 
-const SOURCES = ['trip-lines', 'trip-stretches', 'trip-checkpoints', 'trip-rests'] as const;
+const SOURCES = [
+  'trip-preview',
+  'trip-lines',
+  'trip-stretches',
+  'trip-checkpoints',
+  'trip-rests',
+] as const;
 type SourceId = (typeof SOURCES)[number];
 
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -39,6 +46,18 @@ export function addTripLayers(map: MapLibreMap, theme: Theme, colors: RiskColors
   for (const layer of tripLayers(theme, colors)) map.addLayer(layer, FIRST_LABEL_LAYER);
   // Arrival times go above the town names, since they are what the map is for.
   map.addLayer(etaLayer(theme));
+}
+
+export function setPreviewData(map: MapLibreMap, lines: LonLat[][]): void {
+  setData(
+    map,
+    'trip-preview',
+    lines.map((coordinates) => ({
+      type: 'Feature',
+      properties: {},
+      geometry: { type: 'LineString', coordinates },
+    })),
+  );
 }
 
 export function setTripData(map: MapLibreMap, journeys: Journey[]): void {
@@ -79,6 +98,13 @@ function tripLayers(theme: Theme, colors: RiskColors): LayerSpecification[] {
     ['interpolate', ['linear'], ['zoom'], 4, atZoom4, 12, atZoom12] as unknown as number;
 
   return [
+    {
+      id: 'preview',
+      type: 'line',
+      source: 'trip-preview',
+      layout: line,
+      paint: { 'line-color': CASING[theme], 'line-width': thicker(4.5, 8), 'line-opacity': 0.6 },
+    },
     {
       id: 'other-casing',
       type: 'line',

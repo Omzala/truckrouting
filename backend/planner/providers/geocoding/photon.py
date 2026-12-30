@@ -5,8 +5,10 @@ from __future__ import annotations
 from typing import Any
 
 from planner.domain.geo import Coordinate
+from planner.domain.places import PlaceMatch
+from planner.domain.regions import region_code
 from planner.providers.errors import UpstreamError
-from planner.providers.geocoding.base import COUNTRIES, PlaceMatch, region_code
+from planner.providers.geocoding.base import COUNTRIES
 from planner.providers.http import JsonClient
 
 _NORTH_AMERICA = "-170,14,-50,72"  # west, south, east, north

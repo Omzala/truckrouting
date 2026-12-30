@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
 import { useCorridor } from '../api/queries';
-import type { Place, Route, TripPlan } from '../api/types';
+import type { Place, Route, RoutePreview, TripPlan } from '../api/types';
+import { decodePolyline } from '../lib/geo';
 import type { Journey } from '../lib/journey';
 import { CheckpointCard } from '../routes/CheckpointCard';
 import { useShownCheckpoint, useView } from '../state/view';
@@ -20,6 +21,8 @@ interface Props {
   origin: Place | null;
   destination: Place | null;
   plan: TripPlan | undefined;
+  /** Routes whose weather is still being checked. */
+  preview: RoutePreview[] | undefined;
   journeys: Journey[];
   selectedId: string;
   onOpenCheckpoint: (route: Route, index: number) => void;
@@ -30,6 +33,7 @@ export default function TripMap({
   origin,
   destination,
   plan,
+  preview,
   journeys,
   selectedId,
   onOpenCheckpoint,
@@ -85,6 +89,11 @@ export default function TripMap({
   useEffect(() => controller?.setShown(shown), [controller, shown]);
   useEffect(() => controller?.setEnds(origin, destination), [controller, origin, destination]);
   useEffect(() => controller?.setTrip(journeys), [controller, journeys]);
+  const previewLines = useMemo(
+    () => preview?.map(({ geometry }) => decodePolyline(geometry)) ?? [],
+    [preview],
+  );
+  useEffect(() => controller?.setPreview(previewLines), [controller, previewLines]);
   useEffect(() => controller?.selectRoute(selectedId), [controller, journeys, selectedId]);
   useEffect(
     () => controller?.pointAt(pointed, popup),
@@ -99,13 +108,14 @@ export default function TripMap({
   useEffect(() => {
     if (!controller) return;
     if (journeys.length > 0) controller.frame(journeys.flatMap(({ points }) => points));
+    else if (previewLines.length > 0) controller.frame(previewLines.flat());
     else if (origin && destination) {
       controller.frame([
         [origin.lon, origin.lat],
         [destination.lon, destination.lat],
       ]);
     }
-  }, [controller, journeys, origin, destination]);
+  }, [controller, journeys, previewLines, origin, destination]);
 
   const corridor = useCorridor(plan?.corridor_token);
   const heatmap = useMemo(() => {
@@ -125,7 +135,7 @@ export default function TripMap({
 
   const checkpoint = pointed === null ? undefined : journey?.route.checkpoints[pointed];
   return (
-    <div className={styles.wrap}>
+    <div className={`${styles.wrap} ${plan ? panels.hasTimeline : ''}`}>
       <div className={styles.canvas} ref={container} />
       {plan && journey && (
         <>

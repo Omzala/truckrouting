@@ -8,10 +8,6 @@ from dataclasses import dataclass
 
 from planner.domain.geo import EARTH_RADIUS_MILES, Coordinate, Path
 
-# Each cell is one forecast lookup. This keeps the heatmap, plus the checkpoints of a long trip,
-# within what the free weather API allows per minute.
-MAX_CELLS = 200
-
 FORECAST_HOURS = 48
 
 _WORLD_MILES = 2 * math.pi * EARTH_RADIUS_MILES
@@ -46,8 +42,11 @@ class CorridorGrid:
         ]
 
 
-def build_corridor(paths: Sequence[Path], max_cells: int = MAX_CELLS) -> CorridorGrid:
-    """Cover the land around every route, as finely as `max_cells` allows."""
+def build_corridor(paths: Sequence[Path], max_cells: int) -> CorridorGrid:
+    """Cover the land around every route, as finely as `max_cells` allows.
+
+    Each cell costs one forecast lookup.
+    """
     longest = max(path.length for path in paths)
     half_width = min(max(longest * 0.08, 12.0), 50.0)
     spacing = half_width / 2

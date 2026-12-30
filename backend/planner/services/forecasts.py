@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -11,10 +10,8 @@ from django.core.cache import cache
 
 from planner.domain.geo import Coordinate
 from planner.domain.weather import HOUR, Forecast
-from planner.providers.errors import UpstreamError
 from planner.providers.weather.base import WeatherSource
-
-logger = logging.getLogger(__name__)
+from planner.services.fallback import Fallback
 
 # Forecast models publish new runs hourly at most.
 CACHE_SECONDS = 30 * 60
@@ -31,13 +28,12 @@ BLOCK = timedelta(hours=6)
 @dataclass(frozen=True, slots=True)
 class Forecasts:
     by_position: Mapping[Coordinate, Forecast]
-    source: str
-    is_simulated: bool
+    source: WeatherSource
 
 
 class ForecastService:
     def __init__(self, sources: Sequence[WeatherSource]) -> None:
-        self._sources = sources
+        self._sources = Fallback(sources)
 
     def covering(
         self, positions: Collection[Coordinate], start: datetime, end: datetime
@@ -47,18 +43,8 @@ class ForecastService:
         wanted = sorted(set(cells.values()))
         # One hour past the end, because rain is stamped at the end of the hour it falls in.
         first, last = _block_start(start), _block_start(end + HOUR) + BLOCK
-        for source in self._sources:
-            try:
-                found = _fetch(source, wanted, first, last)
-            except UpstreamError as error:
-                logger.warning("%s is unavailable: %s", source.name, error)
-                continue
-            return Forecasts(
-                {position: found[cell] for position, cell in cells.items()},
-                source.name,
-                source.is_simulated,
-            )
-        raise UpstreamError("No weather service is available")
+        source, found = self._sources.ask(lambda source: _fetch(source, wanted, first, last))
+        return Forecasts({position: found[cell] for position, cell in cells.items()}, source)
 
 
 def share_cells(positions: Collection[Coordinate]) -> dict[Coordinate, Coordinate]:

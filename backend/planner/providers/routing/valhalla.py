@@ -2,29 +2,36 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from itertools import chain, pairwise
 from typing import Any
 
-from planner.domain.geo import METERS_PER_MILE, Coordinate, Path, decode_polyline
+from planner.domain.geo import Coordinate, Path, decode_polyline, distance_miles
 from planner.domain.routes import DriveClock, Route
-from planner.providers.errors import NoRouteError, UpstreamError
+from planner.providers.errors import NoRouteError, UnsupportedError, UpstreamError
 from planner.providers.http import JsonClient
 from planner.providers.routing.base import (
     EMPTY_TRUCK_LB,
     KG_PER_LB,
-    TOP_SPEED_MPH,
     Waypoint,
     main_highways,
+    truck_seconds,
 )
 
 _SHAPE_PRECISION = 6
 _MAX_ALTERNATES = 2
 
+# The public server refuses requests whose stops are more than 1,500 km apart in a straight line.
+MAX_MILES = 930
+
 # Valhalla error codes that mean "you can't drive there", as opposed to "I'm broken".
-_NO_ROUTE_CODES = frozenset({154, 170, 171, 442})
+_NO_ROUTE_CODES = frozenset({170, 171, 442})
+_TOO_FAR_CODE = 154
 
 
 class Valhalla:
     name = "Valhalla"
+    knows_trucks = True
 
     def __init__(self, client: JsonClient) -> None:
         self._client = client
@@ -32,32 +39,39 @@ class Valhalla:
     def alternatives(
         self, origin: Coordinate, destination: Coordinate, load_lb: int
     ) -> list[Route]:
-        answer = self._route([_stop(origin), _stop(destination)], load_lb, _MAX_ALTERNATES)
-        return [_parse(answer["trip"]), *(_parse(a["trip"]) for a in answer.get("alternates", []))]
+        answer = self._ask([_stop(origin), _stop(destination)], load_lb, _MAX_ALTERNATES)
+        trips = [answer["trip"], *(a["trip"] for a in answer.get("alternates", []))]
+        return [_parse(trip["legs"]) for trip in trips]
 
     def via(
         self, origin: Coordinate, waypoint: Waypoint, destination: Coordinate, load_lb: int
     ) -> Route:
-        passing: dict[str, Any] = {
+        halfway: dict[str, Any] = {
             **_stop(waypoint.position),
-            "type": "through",
             "heading": round(waypoint.heading),
             "heading_tolerance": 80,
         }
         if waypoint.main_roads_only:
-            passing["search_filter"] = {"min_road_class": "trunk"}
-        answer = self._route([_stop(origin), passing, _stop(destination)], load_lb, alternates=0)
-        return _parse(answer["trip"])
+            halfway["search_filter"] = {"min_road_class": "trunk"}
 
-    def _route(self, locations: list[dict[str, Any]], load_lb: int, alternates: int) -> Any:
-        truck = {
-            "weight": round((EMPTY_TRUCK_LB + load_lb) * KG_PER_LB / 1000, 2),
-            "top_speed": round(TOP_SPEED_MPH * METERS_PER_MILE / 1000),
-        }
+        stops = [_stop(origin), halfway, _stop(destination)]
+        if _straight_miles(stops) <= MAX_MILES:
+            halfway["type"] = "through"
+            return _parse(self._ask(stops, load_lb)["trip"]["legs"])
+        # Too far for one request, but each half on its own is not.
+        halves = [self._ask(half, load_lb)["trip"] for half in (stops[:2], stops[1:])]
+        return _parse([leg for half in halves for leg in half["legs"]])
+
+    def _ask(self, stops: list[dict[str, Any]], load_lb: int, alternates: int = 0) -> Any:
+        if _straight_miles(stops) > MAX_MILES:
+            raise UnsupportedError("The trip is too long for the public Valhalla server")
+        # Not `top_speed`: Valhalla then avoids roads with a higher limit, which sends a truck that
+        # is governed at 65 mph down back roads beside an empty interstate.
+        truck = {"weight": round((EMPTY_TRUCK_LB + load_lb) * KG_PER_LB / 1000, 2)}
         answer = self._client.post(
             "/route",
             {
-                "locations": locations,
+                "locations": stops,
                 "costing": "truck",
                 "costing_options": {"truck": truck},
                 "alternates": alternates,
@@ -67,24 +81,38 @@ class Valhalla:
         )
         if "trip" in answer:
             return answer
-        if answer.get("error_code") in _NO_ROUTE_CODES:
+        code = answer.get("error_code")
+        if code in _NO_ROUTE_CODES:
             raise NoRouteError(answer.get("error"))
-        raise UpstreamError(f"Valhalla error {answer.get('error_code')}")
+        if code == _TOO_FAR_CODE:
+            raise UnsupportedError(answer.get("error"))
+        raise UpstreamError(f"Valhalla error {code}")
 
 
 def _stop(position: Coordinate) -> dict[str, Any]:
     return {"lat": position.lat, "lon": position.lon, "type": "break"}
 
 
-def _parse(trip: dict[str, Any]) -> Route:
-    # There is always exactly one leg, because waypoints are passed through and not stopped at.
-    (leg,) = trip["legs"]
-    path = Path.through(decode_polyline(leg["shape"], _SHAPE_PRECISION))
-    maneuvers = leg["maneuvers"]
+def _straight_miles(stops: Sequence[dict[str, Any]]) -> float:
+    places = [Coordinate(stop["lat"], stop["lon"]) for stop in stops]
+    return sum(distance_miles(a, b) for a, b in pairwise(places))
+
+
+def _parse(legs: Sequence[dict[str, Any]]) -> Route:
+    shapes = [decode_polyline(leg["shape"], _SHAPE_PRECISION) for leg in legs]
+    path = Path.through(chain.from_iterable(shapes))
+
+    maneuvers = []
+    sections = []
+    leg_start = 0
+    for leg, shape in zip(legs, shapes, strict=True):
+        for maneuver in leg["maneuvers"]:
+            maneuvers.append(maneuver)
+            end = path.mileposts[leg_start + maneuver["end_shape_index"]]
+            sections.append((end, truck_seconds(maneuver["length"], maneuver["time"])))
+        leg_start += len(shape)
     return Route(
         path=path,
-        clock=DriveClock.from_sections(
-            (path.mileposts[m["end_shape_index"]], m["time"]) for m in maneuvers
-        ),
+        clock=DriveClock.from_sections(sections),
         highways=main_highways((m.get("street_names", ()), m["length"]) for m in maneuvers),
     )

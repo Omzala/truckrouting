@@ -1,7 +1,7 @@
 import pytest
 
 from planner.domain.geo import Coordinate
-from planner.domain.places import nearest_town
+from planner.domain.places import find_towns, largest_town_near, nearest_town
 
 
 @pytest.mark.parametrize(
@@ -15,3 +15,34 @@ from planner.domain.places import nearest_town
 )
 def test_names_a_recognisable_town(where, expected):
     assert nearest_town(where) == expected
+
+
+@pytest.mark.parametrize(
+    ("typed", "expected"),
+    [
+        ("dallas", "Dallas, TX"),  # the largest of several
+        ("Dallas, GA", "Dallas, GA"),
+        ("dallas ga", "Dallas, GA"),
+        ("dallas, geor", "Dallas, GA"),
+        ("la jolla", "La Jolla, CA"),  # "la" is not Louisiana here
+        ("st louis", "St. Louis, MO"),
+        ("Saint Louis, MO", "St. Louis, MO"),
+        ("ft. worth", "Fort Worth, TX"),
+        ("quebec", "Québec, QC"),
+    ],
+)
+def test_finds_towns_the_way_drivers_type_them(typed, expected):
+    assert find_towns(typed, limit=5)[0].label == expected
+
+
+def test_finds_nothing_for_an_address():
+    assert find_towns("233 South Wacker Drive", limit=5) == []
+    assert find_towns(", TX", limit=5) == []
+
+
+def test_largest_town_near_a_point_in_the_fields():
+    between_towns = Coordinate(39.5, -96.3)
+    town = largest_town_near(between_towns, radius_miles=70)
+    assert town is not None
+    assert nearest_town(town) == "Topeka, KS"
+    assert largest_town_near(Coordinate(40, -60), radius_miles=70) is None  # open ocean

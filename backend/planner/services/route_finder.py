@@ -1,13 +1,15 @@
 """Finds three genuinely different ways to make a trip.
 
 Routing services treat alternatives as optional: on many trips they return one or none. When that
-happens, this asks for the best route through a point well off to one side, and keeps the answer if
+happens, this asks for the best route through a town well off to one side, and keeps the answer if
 it is different enough to be worth showing.
+
+It has to be a town. The router would reach any other point on the map too, but by leaving the
+highway for it and coming back the same way.
 """
 
 from __future__ import annotations
 
-import logging
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, replace
 
@@ -19,11 +21,11 @@ from planner.domain.geo import (
     distance_miles,
     travel,
 )
+from planner.domain.places import largest_town_near
 from planner.domain.routes import Route
-from planner.providers.errors import NoRouteError, UpstreamError
+from planner.providers.errors import NoRouteError, UnsupportedError, UpstreamError
 from planner.providers.routing.base import RoutingService, Waypoint
-
-logger = logging.getLogger(__name__)
+from planner.services.fallback import Fallback
 
 ROUTES_WANTED = 3
 # Two routes that share more than this are one route with a small variation.
@@ -33,6 +35,8 @@ MAX_TIMES_FASTEST = 1.6
 MAX_EXTRA_REQUESTS = 4
 # How far to the side to look, as a share of the straight-line distance. Nearest first.
 SIDE_STEPS = (0.12, 0.2, 0.3)
+# How far from there the town may be.
+TOWN_REACH = 0.08
 LONG_TRIP_MILES = 60
 # About 50 feet: invisible on the map, and it cuts a route's points by three quarters or more.
 SIMPLIFY_MILES = 0.01
@@ -43,26 +47,24 @@ class FoundRoutes:
     routes: tuple[Route, ...]
     """Fastest first."""
     source: str
+    for_trucks: bool
+    """False if the routes came from a service that only knows cars."""
 
 
 class RouteFinder:
     def __init__(self, services: Sequence[RoutingService]) -> None:
-        self._services = services
+        self._services = Fallback(services)
 
     def find(self, origin: Coordinate, destination: Coordinate, load_lb: int) -> FoundRoutes:
-        """Use the first routing service that answers.
+        """Up to three distinct routes, from the first routing service that answers.
 
         `NoRouteError` is an answer, so it is not retried elsewhere: if no truck can get there, a
         car route from the backup service would be dangerous advice.
         """
-        for service in self._services:
-            try:
-                routes = _find_with(service, origin, destination, load_lb)
-            except UpstreamError:
-                logger.warning("%s is unavailable, trying the next routing service", service.name)
-            else:
-                return FoundRoutes(tuple(map(_lighter, routes)), service.name)
-        raise UpstreamError("No routing service is available")
+        service, routes = self._services.ask(
+            lambda service: _find_with(service, origin, destination, load_lb)
+        )
+        return FoundRoutes(tuple(map(_lighter, routes)), service.name, service.knows_trucks)
 
 
 def _lighter(route: Route) -> Route:
@@ -83,8 +85,8 @@ def _find_with(
         requests_left -= 1
         try:
             candidates.append(service.via(origin, waypoint, destination, load_lb))
-        except NoRouteError:
-            continue  # the point is in a lake, or across a border
+        except (NoRouteError, UnsupportedError):
+            continue
         except UpstreamError:
             break  # two routes now are better than an error
         chosen = choose_distinct(candidates)
@@ -122,17 +124,15 @@ def shared_share(path: Path, other: Path) -> float:
 
 
 def _side_waypoints(origin: Coordinate, destination: Coordinate) -> Iterator[Waypoint]:
-    """Points beside the middle of the trip, alternating left and right and moving outwards."""
+    """Towns beside the middle of the trip, alternating left and right and moving outwards."""
     direct = distance_miles(origin, destination)
     heading = bearing_degrees(origin, destination)
     middle = travel(origin, heading, direct / 2)
     for step in SIDE_STEPS:
         for side in (-90, 90):
-            yield Waypoint(
-                position=travel(middle, heading + side, direct * step),
-                heading=heading,
-                main_roads_only=direct > LONG_TRIP_MILES,
-            )
+            beside = travel(middle, heading + side, direct * step)
+            if town := largest_town_near(beside, direct * TOWN_REACH):
+                yield Waypoint(town, heading, main_roads_only=direct > LONG_TRIP_MILES)
 
 
 def _already_covered(point: Coordinate, routes: Sequence[Route], direct_miles: float) -> bool:

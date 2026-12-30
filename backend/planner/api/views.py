@@ -16,11 +16,21 @@ from planner.api.serializers import (
     PositionSerializer,
     TripSerializer,
 )
-from planner.domain.places import nearest_town
-from planner.providers.geocoding.base import PlaceMatch
+from planner.domain.places import PlaceMatch, nearest_town
 from planner.services import container
 
 PRIVATE = "private, max-age={}"
+
+
+class RoutesView(APIView):
+    """POST a trip, get its routes alone. The full plan reuses them, so asking costs no time."""
+
+    throttle_scope = "routes"
+
+    def post(self, request: Request) -> Response:
+        trip = _checked(TripSerializer, request.data)
+        found = container.trip_planner().routes(trip)
+        return Response(presenters.routes(found), headers={"Cache-Control": "no-store"})
 
 
 class TripView(APIView):

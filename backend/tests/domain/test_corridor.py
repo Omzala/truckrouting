@@ -7,7 +7,7 @@ from tests.builders import straight_road
 
 def test_every_cell_is_near_the_route_and_the_whole_route_is_covered():
     road = straight_road(300)
-    grid = build_corridor([road])
+    grid = build_corridor([road], max_cells=200)
     cells = grid.positions()
     route_points = road.every(1)
     for cell in cells:

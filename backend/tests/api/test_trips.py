@@ -5,6 +5,8 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from planner.domain.geo import decode_polyline
+from tests import fakes
+from tests.api.conftest import CHICAGO, DENVER, OMAHA
 
 TRIPS = "/api/v1/trips/"
 CORRIDOR = "/api/v1/corridor/"
@@ -108,6 +110,27 @@ def test_heatmap_loads_from_the_plans_token(api, plan):
         assert len(condition["values"]) == len(cells)
         assert {len(hours) for hours in condition["values"]} == {49}  # hour 0 to hour 48
     assert max(max(v) for v in heatmap["conditions"]["wind_mph"]["values"]) == 380
+
+
+def test_says_whether_the_routes_are_fit_for_trucks(api, trip, upstream, windy_nebraska):
+    """OSRM knows nothing of low bridges, so the driver has to be told when it was used."""
+    upstream.post("https://valhalla.test/route").respond(503)
+    upstream.get(host="osrm.test").respond(
+        json=fakes.osrm_answer(fakes.road(CHICAGO, OMAHA, DENVER), fakes.road(CHICAGO, DENVER))
+    )
+    plan = post(api, trip).json()
+    assert plan["sources"]["routing"] == "OSRM"
+    assert plan["sources"]["routes_are_for_trucks"] is False
+
+
+def test_routes_come_first_and_the_plan_reuses_them(api, trip, three_routes, windy_nebraska):
+    routes = api.post("/api/v1/routes/", trip, content_type="application/json").json()["routes"]
+    assert [r["highways"] for r in routes] == [["I-80"], ["I-70"], ["I-90"]]
+    assert decode_polyline(routes[0]["geometry"], 5)[-1] == DENVER
+    assert not windy_nebraska.called
+
+    post(api, trip)
+    assert three_routes.call_count == 1
 
 
 def test_storm_drill_is_labelled_and_reaches_the_heatmap(api, trip, three_routes):

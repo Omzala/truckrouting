@@ -27,6 +27,7 @@ class StormDrill:
 
     name = "Simulated storm"
     is_simulated = True
+    heatmap_cells = 200
 
     def fetch(self, places: Sequence[Coordinate], start: datetime, end: datetime) -> list[Forecast]:
         moments = [start + i * HOUR for i in range((end - start) // HOUR + 1)]

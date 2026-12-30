@@ -100,7 +100,13 @@ export interface TripPlan {
   destination_timezone: string;
   load_lb: number;
   interval_miles: number;
-  sources: { routing: string; weather: string; weather_is_simulated: boolean };
+  sources: {
+    routing: string;
+    /** False if the routes came from a service that only knows cars. */
+    routes_are_for_trucks: boolean;
+    weather: string;
+    weather_is_simulated: boolean;
+  };
   risk_starts: Record<Condition, RiskStarts>;
   recommendation: {
     route_id: string;
@@ -112,6 +118,9 @@ export interface TripPlan {
   safer_departure: DepartureOption | null;
   corridor_token: string;
 }
+
+/** A route before its weather is known. */
+export type RoutePreview = Pick<Route, 'id' | 'highways' | 'miles' | 'geometry'>;
 
 export interface Corridor {
   start: string;

@@ -41,7 +41,7 @@ export function App() {
   const [trip, setTrip] = useState<TripRequest | null>(shared);
   const [isEditing, setIsEditing] = useState(shared === null);
 
-  const { data: plan, error, isFetching, isPlaceholderData } = useTripPlan(trip);
+  const { preview, plan, isOutdated, error, isPlanning } = useTripPlan(trip);
   const journeys = useMemo(() => plan?.routes.map(buildJourney) ?? [], [plan]);
 
   const { chosenRoute, theme, chooseRoute, hover } = useView();
@@ -89,25 +89,27 @@ export function App() {
               if (request) submit(request);
             }}
             serverErrors={fields}
-            isPlanning={isFetching}
+            isPlanning={isPlanning}
             submitLabel={plan ? 'Update trip' : 'Plan trip'}
           />
         )}
 
-        {error && !isFetching && (
+        {error && !isPlanning && (
           <p className={styles.problem} role="alert">
             {Object.values(fields)[0] ?? error.message}
           </p>
         )}
-        {isFetching && !plan && (
+        {isPlanning && !plan && (
           <p className={styles.progress} role="status">
-            Finding three routes and checking the weather along each one.
+            {preview
+              ? `Found ${preview.length} routes. Checking the weather along them, for the time you’ll be there.`
+              : 'Finding your routes.'}
           </p>
         )}
         {!trip && <Examples onPick={submit} />}
 
         {trip && plan && selected && !showsForm && (
-          <div className={styles.results} data-stale={isPlaceholderData || undefined}>
+          <div className={styles.results} data-stale={isOutdated || undefined}>
             <p className="visually-hidden" role="status">
               {plan.routes.length} routes found. Route {plan.recommendation.route_id} is
               recommended.
@@ -118,11 +120,17 @@ export function App() {
                 it off.
               </p>
             )}
+            {!plan.sources.routes_are_for_trucks && (
+              <p className={styles.caution}>
+                <strong>These are car routes.</strong> The truck routing service doesn’t cover this
+                trip right now. Check low bridges and weight limits yourself.
+              </p>
+            )}
             <RouteList trip={trip} plan={plan} selectedId={selectedId} onSelect={chooseRoute} />
             <DepartureOutlook
               key={plan.corridor_token}
               plan={plan}
-              isPlanning={isFetching}
+              isPlanning={isPlanning}
               onLeaveAt={(departure) => {
                 submit({
                   ...trip,
@@ -154,6 +162,7 @@ export function App() {
               origin={draft.origin}
               destination={draft.destination}
               plan={plan}
+              preview={plan ? undefined : preview}
               journeys={journeys}
               selectedId={selectedId}
               onOpenCheckpoint={openCheckpoint}

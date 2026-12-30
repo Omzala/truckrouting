@@ -9,6 +9,7 @@ from tests.builders import NOON, forecast, hours
 
 class FakeSource:
     is_simulated = False
+    heatmap_cells = 100
 
     def __init__(self, name, wind=5.0, *, fails=False):
         self.name = name
@@ -30,7 +31,7 @@ POINTS = [Coordinate(41, -90), Coordinate(41.5, -91), Coordinate(42, -92)]
 def test_the_backup_source_answers_when_the_first_is_rate_limited():
     service = ForecastService([FakeSource("first", fails=True), FakeSource("backup", wind=12)])
     found = service.covering(POINTS, NOON, NOON + hours(10))
-    assert found.source == "backup"
+    assert found.source.name == "backup"
     assert found.by_position[POINTS[0]].at(NOON + hours(10)).wind_mph == 12
 
 

@@ -33,6 +33,8 @@ _INCHES_PER = {"inch": 1.0, "cm": 1 / 2.54, "mm": 1 / 25.4}
 class OpenMeteo:
     name = "Open-Meteo"
     is_simulated = False
+    # Every place counts towards a free allowance of 600 a minute and 10,000 a day.
+    heatmap_cells = 150
 
     def __init__(self, client: JsonClient, api_key: str | None = None) -> None:
         self._client = client
