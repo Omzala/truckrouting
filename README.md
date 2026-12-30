@@ -4,6 +4,8 @@ Weather-aware truck routing. Enter a trip, a departure time and a load weight. H
 routes, checks the forecast at every checkpoint **for the moment your truck gets there**, and
 recommends the safest one.
 
+**Try it: [haulcast-pi.vercel.app](https://haulcast-pi.vercel.app)**
+
 ![Three routes from Chicago to Denver. A simulated storm closes the two through Omaha, so the longer southern route is recommended.](docs/day.webp)
 
 <details>
