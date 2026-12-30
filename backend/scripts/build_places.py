@@ -14,7 +14,7 @@ from geonamescache import GeonamesCache
 
 OUTPUT = Path(__file__).parent.parent / "planner" / "data" / "places.csv"
 # Small towns matter on empty western interstates. Mexico is only here for border crossings.
-MIN_POPULATION = {"US": 1_000, "CA": 1_000, "MX": 15_000}
+MIN_POPULATION = {"US": 1_500, "CA": 1_500, "MX": 15_000}
 
 # GeoNames numbers Canada's provinces instead of using their postal codes.
 PROVINCES = {
@@ -34,7 +34,7 @@ def region(city: dict) -> str:
 
 
 def main() -> None:
-    cities = GeonamesCache(min_city_population=min(MIN_POPULATION.values())).get_cities().values()
+    cities = GeonamesCache(min_city_population=1_000).get_cities().values()
     rows = sorted(
         (c["name"], region(c), round(c["latitude"], 3), round(c["longitude"], 3), c["population"])
         for c in cities
