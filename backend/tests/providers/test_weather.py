@@ -1,0 +1,142 @@
+from datetime import timedelta
+
+import httpx
+import pytest
+
+from planner.domain.geo import Coordinate, travel
+from planner.providers.errors import UpstreamError
+from planner.providers.http import JsonClient
+from planner.providers.weather.met_norway import MetNorway
+from planner.providers.weather.open_meteo import OpenMeteo
+from planner.providers.weather.storm_drill import StormDrill
+from tests import fakes
+from tests.builders import NOON, hours
+
+HERE = Coordinate(41.0, -100.0)
+THERE = Coordinate(42.0, -101.0)
+FORECAST = "https://open-meteo.test/v1/forecast"
+
+
+@pytest.fixture
+def open_meteo():
+    return OpenMeteo(JsonClient("https://open-meteo.test", user_agent="tests"))
+
+
+@pytest.fixture
+def met_norway():
+    return MetNorway(JsonClient("https://met-norway.test", user_agent="tests"))
+
+
+def test_open_meteo_adds_showers_to_steady_rain(open_meteo, upstream):
+    place = fakes.open_meteo_place(NOON, 6, rain=0.1, showers=0.2)
+    upstream.get(FORECAST).respond(json=place)
+    (forecast,) = open_meteo.fetch([HERE], NOON, NOON + hours(5))
+    assert forecast.at(NOON).rain_in_per_hr == 0.3
+
+
+@pytest.mark.parametrize(("unit", "amount"), [("inch", 1.0), ("cm", 2.54)])
+def test_open_meteo_snow_is_converted_from_the_unit_it_declares(open_meteo, upstream, unit, amount):
+    place = fakes.open_meteo_place(NOON, 6, snowfall=amount, unit=unit)
+    upstream.get(FORECAST).respond(json=place)
+    (forecast,) = open_meteo.fetch([HERE], NOON, NOON + hours(5))
+    assert forecast.at(NOON).snow_in_per_hr == 1.0
+
+
+def test_open_meteo_splits_many_places_into_batches_and_keeps_their_order(open_meteo, upstream):
+    route = upstream.get(FORECAST).mock(
+        side_effect=lambda request: fakes.open_meteo(request, wind=lambda lat, lon: lat)
+    )
+    places = [Coordinate(30 + i / 10, -100) for i in range(150)]
+    forecasts = open_meteo.fetch(places, NOON, NOON + hours(5))
+    assert route.call_count == 2
+    assert [f.wind_mph[0] for f in forecasts] == [round(p.lat, 2) for p in places]
+
+
+def test_open_meteo_fills_single_missing_hours_but_not_missing_forecasts(open_meteo, upstream):
+    place = fakes.open_meteo_place(NOON, 4)
+    place["hourly"]["wind_speed_10m"] = [None, 10, None, 30]
+    route = upstream.get(FORECAST).respond(json=place)
+    (forecast,) = open_meteo.fetch([HERE], NOON, NOON + hours(3))
+    assert forecast.wind_mph == [10, 10, 10, 30]
+
+    place["hourly"]["wind_speed_10m"] = [None] * 4
+    route.respond(json=place)
+    with pytest.raises(UpstreamError):
+        open_meteo.fetch([HERE], NOON, NOON + hours(3))
+
+
+@pytest.mark.parametrize("answer", [
+    httpx.Response(429, json={"error": True, "reason": "Minutely API request limit exceeded."}),
+    httpx.Response(400, json={"error": True, "reason": "Parameter out of range"}),
+])  # fmt: skip
+def test_open_meteo_refusals_are_upstream_errors(open_meteo, upstream, answer):
+    upstream.get(FORECAST).mock(return_value=answer)
+    with pytest.raises(UpstreamError):
+        open_meteo.fetch([HERE, THERE], NOON, NOON + hours(3))
+
+
+def respond_with(upstream, entries):
+    upstream.get("https://met-norway.test/weatherapi/locationforecast/2.0/compact").respond(
+        json={"properties": {"timeseries": entries}}
+    )
+
+
+def test_met_norway_converts_units_and_times_rain_to_the_hour_it_falls_in(met_norway, upstream):
+    """MET Norway stamps rain at the *start* of its hour, and the rest of the app at the end."""
+    respond_with(
+        upstream,
+        [
+            fakes.met_norway_entry(NOON + hours(h), wind_mps=10, celsius=8, millimetres=mm)
+            for h, mm in enumerate([0, 25.4, 0, 0, 0])
+        ],
+    )
+    (forecast,) = met_norway.fetch([HERE], NOON, NOON + hours(4))
+    assert forecast.at(NOON).wind_mph == 22.4
+    assert forecast.at(NOON).temperature_f == 46
+    assert forecast.at(NOON).gust_mph is None
+    rain = [forecast.at(NOON + hours(h)).rain_in_per_hr for h in (0.5, 1.5, 2.5)]
+    assert rain == [0, 1.0, 0]
+
+
+def test_met_norway_counts_precipitation_as_snow_when_freezing(met_norway, upstream):
+    respond_with(
+        upstream,
+        [
+            fakes.met_norway_entry(NOON + hours(h), wind_mps=1, celsius=-5, millimetres=2.54)
+            for h in range(4)
+        ],
+    )
+    (forecast,) = met_norway.fetch([HERE], NOON, NOON + hours(3))
+    now = forecast.at(NOON)
+    assert (now.rain_in_per_hr, now.snow_in_per_hr) == (0, 0.7)  # 0.1 in of water, 7 to 1
+
+
+def test_met_norway_spreads_six_hour_totals(met_norway, upstream):
+    respond_with(
+        upstream,
+        [
+            fakes.met_norway_entry(
+                NOON + hours(6 * i), wind_mps=2 * i, celsius=5, millimetres=6 * 25.4, hours=6
+            )
+            for i in range(3)
+        ],
+    )
+    (forecast,) = met_norway.fetch([HERE], NOON, NOON + hours(12))
+    middle = forecast.at(NOON + hours(3))
+    assert middle.rain_in_per_hr == 1.0
+    assert middle.wind_mph == 2.2  # halfway between 0 and 2 m/s
+
+
+def test_met_norway_refuses_dates_beyond_its_forecast(met_norway, upstream):
+    respond_with(upstream, [fakes.met_norway_entry(NOON, wind_mps=1, celsius=5, millimetres=0)])
+    with pytest.raises(UpstreamError):
+        met_norway.fetch([HERE], NOON, NOON + hours(1))
+
+
+def test_storm_drill_peaks_at_its_centre_and_time():
+    storm = StormDrill(centre=HERE, peak=NOON + hours(5), radius_miles=80)
+    far = travel(HERE, 0, 400)
+    at_centre, at_distance = storm.fetch([HERE, far], NOON, NOON + timedelta(hours=10))
+    assert max(at_centre.wind_mph) == at_centre.wind_mph[5] == pytest.approx(54)
+    assert at_centre.wind_mph[5] > at_centre.wind_mph[0] + 20
+    assert max(at_distance.wind_mph) < 12
