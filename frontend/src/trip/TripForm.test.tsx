@@ -90,6 +90,20 @@ test('typing a name and moving on picks the first suggestion', async () => {
   expect(to).toHaveValue('Dallas, TX');
 });
 
+test.each(['{Tab}', '{Enter}'])(
+  'typing faster than the suggestions, then %s, works too',
+  async (key) => {
+    const user = userEvent.setup();
+    const onSubmit = renderForm();
+    const from = screen.getByRole('combobox', { name: 'From' });
+    await user.type(from, `dallas${key}`);
+    await waitFor(() => {
+      expect(from).toHaveValue('Dallas, TX');
+    });
+    expect(onSubmit).not.toHaveBeenCalled();
+  },
+);
+
 test('says what is missing instead of submitting', async () => {
   const user = userEvent.setup();
   const onSubmit = renderForm();

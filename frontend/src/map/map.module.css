@@ -8,6 +8,11 @@
   inset: 0;
 }
 
+/* The library sets its own font on the map, which its labels and cards would inherit. */
+.canvas:global(.maplibregl-map) {
+  font: inherit;
+}
+
 /* The map library's own controls, in our colours. */
 .wrap :global(.maplibregl-ctrl-group) {
   overflow: hidden;

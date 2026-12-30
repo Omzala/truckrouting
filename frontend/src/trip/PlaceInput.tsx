@@ -1,6 +1,6 @@
-import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
-import { usePlaceSearch } from '../api/queries';
+import { useBestMatch, usePlaceSearch } from '../api/queries';
 import type { Place } from '../api/types';
 import { useDebounced } from '../lib/useDebounced';
 import styles from './PlaceInput.module.css';
@@ -24,6 +24,9 @@ export function PlaceInput({ label, placeholder, value, onChange, error, action 
   const [isOpen, setIsOpen] = useState(false);
   const [active, setActive] = useState(0);
 
+  const findBestMatch = useBestMatch();
+  const latest = useRef('');
+
   const text = typed ?? value?.label ?? '';
   const query = useDebounced(typed ?? '', 180);
   const search = usePlaceSearch(query);
@@ -36,23 +39,33 @@ export function PlaceInput({ label, placeholder, value, onChange, error, action 
     setIsOpen(false);
   };
 
+  /** Someone who types "Chicago" and moves on means the first suggestion, even if it is not in yet. */
+  const settle = async () => {
+    if (typed === null) return;
+    const suggested = query === typed ? matches[active] : undefined;
+    const best = suggested ?? (await findBestMatch(typed).catch(() => undefined));
+    if (best && latest.current === typed) choose(best); // unless they came back and typed on
+  };
+
   const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'Enter' && typed !== null) {
+      event.preventDefault(); // the next Enter submits the form
+      void settle();
+      return;
+    }
     if (!showsList) return;
     const last = matches.length - 1;
     if (event.key === 'ArrowDown') setActive(active < last ? active + 1 : 0);
     else if (event.key === 'ArrowUp') setActive(active > 0 ? active - 1 : last);
     else if (event.key === 'Escape') setIsOpen(false);
-    else if (event.key === 'Enter' && matches[active]) choose(matches[active]);
     else return;
     event.preventDefault();
   };
 
   const onBlur = () => {
     setIsOpen(false);
-    // Someone who types "Chicago" and moves on means the first suggestion.
-    const best = matches[active];
-    if (typed && best && query === typed) choose(best);
-    else if (typed === '') setTyped(null);
+    if (typed === '') setTyped(null);
+    else void settle();
   };
 
   return (
@@ -81,6 +94,7 @@ export function PlaceInput({ label, placeholder, value, onChange, error, action 
             event.currentTarget.select();
           }}
           onChange={(event) => {
+            latest.current = event.target.value;
             setTyped(event.target.value);
             setActive(0);
             setIsOpen(true);

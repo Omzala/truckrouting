@@ -48,6 +48,7 @@ export function Timeline({ plan, journey }: { plan: TripPlan; journey: Journey }
 
 function Readout({ plan, journey }: { plan: TripPlan; journey: Journey }) {
   const hour = useClockHour();
+  const wholeMinutes = Math.floor(hour * 60 + 1e-6); // clocks never round up
   const now = new Date(Date.parse(plan.departure) + hour * HOUR * 1000);
   const truck = truckAt(journey, hour * HOUR);
   const checkpoint = checkpointAt(journey.route, truck.mile);
@@ -60,7 +61,7 @@ function Readout({ plan, journey }: { plan: TripPlan; journey: Journey }) {
         <strong>
           {formatDayClock(now, zone)} {formatZone(now, zone)}
         </strong>
-        <span>{hour === 0 ? 'Departure' : `+${formatDuration(hour * HOUR)}`}</span>
+        <span>{wholeMinutes === 0 ? 'Departure' : `+${formatDuration(wholeMinutes * 60)}`}</span>
       </p>
       {checkpoint && (
         <p className={styles.truck}>

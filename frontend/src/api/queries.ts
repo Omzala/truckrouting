@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type { TripRequest } from '../trip/tripRequest';
 import { getJson, postJson } from './client';
@@ -64,16 +64,29 @@ export function useCorridor(token: string | undefined) {
   });
 }
 
-export function usePlaceSearch(text: string) {
-  const query = text.trim();
-  return useQuery({
-    queryKey: ['places', query.toLowerCase()],
-    enabled: query.length >= 2,
+const MIN_SEARCH_LENGTH = 2;
+
+const placesMatching = (text: string) =>
+  queryOptions({
+    queryKey: ['places', text.trim().toLowerCase()],
+    enabled: text.trim().length >= MIN_SEARCH_LENGTH,
     staleTime: Infinity,
-    placeholderData: keepPreviousData,
     queryFn: async ({ signal }) =>
-      (await getJson<{ places: Place[] }>('/places/', { q: query }, signal)).places,
+      (await getJson<{ places: Place[] }>('/places/', { q: text.trim() }, signal)).places,
   });
+
+/** Suggestions for what has been typed so far. */
+export function usePlaceSearch(text: string) {
+  return useQuery({ ...placesMatching(text), placeholderData: keepPreviousData });
+}
+
+/** Finds the best match for a finished text, without waiting for the suggestions to show. */
+export function useBestMatch() {
+  const queryClient = useQueryClient();
+  return async (text: string): Promise<Place | undefined> => {
+    if (text.trim().length < MIN_SEARCH_LENGTH) return undefined;
+    return (await queryClient.query(placesMatching(text)))[0];
+  };
 }
 
 export async function fetchPlaceAt(lat: number, lon: number): Promise<Place | undefined> {

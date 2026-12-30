@@ -69,11 +69,10 @@ const notifyPlaying = () => {
   });
 };
 
-/** The hour, down to the last whole minute, for showing as text. Clocks never round up. */
 export function useClockHour(): number {
   return useSyncExternalStore(
     (onChange) => clock.subscribe(onChange),
-    () => Math.floor(hour * 60 + 1e-6) / 60,
+    () => hour,
   );
 }
 
