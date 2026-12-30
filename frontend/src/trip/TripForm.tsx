@@ -1,10 +1,10 @@
 import { ArrowUpDown, LocateFixed } from 'lucide-react';
-import { useId, useState, type SyntheticEvent } from 'react';
+import { useId, useRef, useState } from 'react';
 
 import { fetchPlaceAt } from '../api/queries';
 import { formatZone } from '../lib/format';
 import { LoadField } from './LoadField';
-import { PlaceInput } from './PlaceInput';
+import { PlaceInput, type PlaceInputHandle } from './PlaceInput';
 import styles from './TripForm.module.css';
 import {
   checkDraft,
@@ -12,14 +12,16 @@ import {
   MAX_DAYS_AHEAD,
   nextDeparture,
   toLocalTime,
+  toRequest,
   type DraftErrors,
   type TripDraft,
+  type TripRequest,
 } from './tripRequest';
 
 interface Props {
   draft: TripDraft;
   onChange: (change: Partial<TripDraft>) => void;
-  onSubmit: () => void;
+  onSubmit: (trip: TripRequest) => void;
   /** Problems the server found, shown until the form is changed. */
   serverErrors: Record<string, string>;
   isPlanning: boolean;
@@ -35,29 +37,48 @@ export function TripForm({
   submitLabel,
 }: Props) {
   const id = useId();
+  const from = useRef<PlaceInputHandle>(null);
+  const to = useRef<PlaceInputHandle>(null);
   const [wasSubmitted, setWasSubmitted] = useState(false);
+  const [isFindingPlaces, setIsFindingPlaces] = useState(false);
   const [openedAt] = useState(() => new Date());
-  const errors: DraftErrors = wasSubmitted
-    ? {
-        origin: serverErrors.origin,
-        destination: serverErrors.destination,
-        departure: serverErrors.departure,
-        loadLb: serverErrors.load_lb,
-        ...checkDraft(draft),
-      }
-    : {};
+  const errors: DraftErrors =
+    wasSubmitted && !isFindingPlaces
+      ? {
+          origin: serverErrors.origin,
+          destination: serverErrors.destination,
+          departure: serverErrors.departure,
+          loadLb: serverErrors.load_lb,
+          ...checkDraft(draft),
+        }
+      : {};
 
-  const submit = (event: SyntheticEvent) => {
-    event.preventDefault();
+  /** Someone who types fast gets here before their places are found, so this waits for them. */
+  const submit = async () => {
     setWasSubmitted(true);
-    if (Object.keys(checkDraft(draft)).length === 0) onSubmit();
+    setIsFindingPlaces(true);
+    const [origin = null, destination = null] = await Promise.all([
+      from.current?.settle(),
+      to.current?.settle(),
+    ]);
+    setIsFindingPlaces(false);
+    const trip = toRequest({ ...draft, origin, destination });
+    if (trip) onSubmit(trip);
   };
 
   const originZone = draft.origin?.timezone;
   return (
-    <form className={styles.form} onSubmit={submit} noValidate>
+    <form
+      className={styles.form}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void submit();
+      }}
+      noValidate
+    >
       <div className={styles.places}>
         <PlaceInput
+          ref={from}
           label="From"
           placeholder="Town, address or truck stop"
           value={draft.origin}
@@ -74,6 +95,7 @@ export function TripForm({
           }
         />
         <PlaceInput
+          ref={to}
           label="To"
           placeholder="Town, address or truck stop"
           value={draft.destination}
@@ -173,8 +195,8 @@ export function TripForm({
         />
       </div>
 
-      <button type="submit" className={styles.submit} disabled={isPlanning}>
-        {isPlanning ? 'Planning…' : submitLabel}
+      <button type="submit" className={styles.submit} disabled={isPlanning || isFindingPlaces}>
+        {isPlanning || isFindingPlaces ? 'Planning…' : submitLabel}
       </button>
     </form>
   );

@@ -1,4 +1,12 @@
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type Ref,
+} from 'react';
 
 import { useBestMatch, usePlaceSearch } from '../api/queries';
 import type { Place } from '../api/types';
@@ -6,7 +14,13 @@ import { useDebounced } from '../lib/useDebounced';
 import styles from './PlaceInput.module.css';
 import form from './TripForm.module.css';
 
+export interface PlaceInputHandle {
+  /** The chosen place, after waiting for one that is still being looked up. */
+  settle: () => Promise<Place | null>;
+}
+
 interface Props {
+  ref?: Ref<PlaceInputHandle>;
   label: string;
   placeholder: string;
   value: Place | null;
@@ -17,7 +31,7 @@ interface Props {
 }
 
 /** A text field that suggests places while the driver types. Works fully from the keyboard. */
-export function PlaceInput({ label, placeholder, value, onChange, error, action }: Props) {
+export function PlaceInput({ ref, label, placeholder, value, onChange, error, action }: Props) {
   const id = useId();
   /** Text that has not been matched to a place yet. Null shows the chosen place. */
   const [typed, setTyped] = useState<string | null>(null);
@@ -41,11 +55,14 @@ export function PlaceInput({ label, placeholder, value, onChange, error, action 
 
   /** Someone who types "Chicago" and moves on means the first suggestion, even if it is not in yet. */
   const settle = async () => {
-    if (typed === null) return;
+    if (typed === null) return value;
     const suggested = query === typed ? matches[active] : undefined;
     const best = suggested ?? (await findBestMatch(typed).catch(() => undefined));
-    if (best && latest.current === typed) choose(best); // unless they came back and typed on
+    if (!best || latest.current !== typed) return null; // no match, or they came back and typed on
+    choose(best);
+    return best;
   };
+  useImperativeHandle(ref, () => ({ settle }));
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key === 'Enter' && typed !== null) {

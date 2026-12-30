@@ -6,7 +6,7 @@ import { beforeEach, expect, test, vi } from 'vitest';
 
 import type { Place } from '../api/types';
 import { TripForm } from './TripForm';
-import { emptyDraft, toRequest, type TripRequest } from './tripRequest';
+import { emptyDraft, type TripRequest } from './tripRequest';
 
 const PLACES: Place[] = [
   {
@@ -42,7 +42,7 @@ beforeEach(() => {
 });
 
 function renderForm() {
-  const onSubmit = vi.fn<(trip: TripRequest | null) => void>();
+  const onSubmit = vi.fn<(trip: TripRequest) => void>();
   function Harness() {
     const [draft, setDraft] = useState(emptyDraft);
     return (
@@ -51,9 +51,7 @@ function renderForm() {
         onChange={(change) => {
           setDraft((current) => ({ ...current, ...change }));
         }}
-        onSubmit={() => {
-          onSubmit(toRequest(draft));
-        }}
+        onSubmit={onSubmit}
         serverErrors={{}}
         isPlanning={false}
         submitLabel="Plan trip"
@@ -104,11 +102,24 @@ test.each(['{Tab}', '{Enter}'])(
   },
 );
 
+test('planning before the places are found waits for them', async () => {
+  const user = userEvent.setup();
+  const onSubmit = renderForm();
+  await user.type(screen.getByRole('combobox', { name: 'From' }), 'dallas');
+  await user.type(screen.getByRole('combobox', { name: 'To' }), 'dallas');
+  await user.click(screen.getByRole('button', { name: 'Plan trip' }));
+  await waitFor(() => {
+    expect(onSubmit).toHaveBeenCalledOnce();
+  });
+  const trip = onSubmit.mock.calls[0]?.[0];
+  expect([trip?.origin.label, trip?.destination.label]).toEqual(['Dallas, TX', 'Dallas, TX']);
+});
+
 test('says what is missing instead of submitting', async () => {
   const user = userEvent.setup();
   const onSubmit = renderForm();
   await user.click(screen.getByRole('button', { name: 'Plan trip' }));
-  expect(screen.getByText('Pick a starting place from the list.')).toBeInTheDocument();
+  expect(await screen.findByText('Pick a starting place from the list.')).toBeInTheDocument();
   expect(screen.getByRole('combobox', { name: 'To' })).toBeInvalid();
   expect(onSubmit).not.toHaveBeenCalled();
 });

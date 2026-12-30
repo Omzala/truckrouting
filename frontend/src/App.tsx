@@ -19,14 +19,14 @@ import {
   emptyDraft,
   fromShareHash,
   toLocalTime,
-  toRequest,
   toShareHash,
   type TripDraft,
   type TripRequest,
 } from './trip/tripRequest';
 import { TripSummary } from './trip/TripSummary';
 
-// The map library is ten times the size of everything else, so the form does not wait for it.
+// The map library is about three times the size of the rest of the app, so the form does not wait
+// for it.
 const TripMap = lazy(() => import('./map/TripMap'));
 
 /** Shows a checkpoint at the moment the truck gets there, so the heatmap matches its ETA. */
@@ -83,12 +83,10 @@ export function App() {
           <TripForm
             draft={draft}
             onChange={(change) => {
-              setDraft({ ...draft, ...change });
+              // A place can arrive after other fields have changed, so never build on an old draft.
+              setDraft((current) => ({ ...current, ...change }));
             }}
-            onSubmit={() => {
-              const request = toRequest(draft);
-              if (request) submit(request);
-            }}
+            onSubmit={submit}
             serverErrors={fields}
             isPlanning={isPlanning}
             submitLabel={plan ? 'Update trip' : 'Plan trip'}

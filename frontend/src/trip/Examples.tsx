@@ -2,12 +2,13 @@ import type { Place } from '../api/types';
 import styles from './Examples.module.css';
 import { emptyDraft, nextDeparture, type TripRequest } from './tripRequest';
 
-const CHICAGO = place('Chicago, IL', 41.8756, -87.6244, 'America/Chicago');
-const DENVER = place('Denver, CO', 39.7392, -104.9849, 'America/Denver');
-const SEATTLE = place('Seattle, WA', 47.6038, -122.3301, 'America/Los_Angeles');
-const SALT_LAKE_CITY = place('Salt Lake City, UT', 40.7596, -111.8868, 'America/Denver');
-const CLEVELAND = place('Cleveland, OH', 41.4997, -81.6937, 'America/New_York');
-const ALBANY = place('Albany, NY', 42.6512, -73.755, 'America/New_York');
+// The spots that place search gives for these towns, so that typing an example plans the same trip.
+const CHICAGO = place('Chicago, IL', 41.85, -87.65, 'America/Chicago');
+const DENVER = place('Denver, CO', 39.739, -104.985, 'America/Denver');
+const SEATTLE = place('Seattle, WA', 47.606, -122.332, 'America/Los_Angeles');
+const SALT_LAKE_CITY = place('Salt Lake City, UT', 40.761, -111.891, 'America/Denver');
+const CLEVELAND = place('Cleveland, OH', 41.499, -81.695, 'America/New_York');
+const ALBANY = place('Albany, NY', 42.653, -73.756, 'America/New_York');
 
 const EXAMPLES: { from: Place; to: Place; loadLb: number }[] = [
   { from: CHICAGO, to: DENVER, loadLb: 42_000 },
