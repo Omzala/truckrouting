@@ -12,7 +12,9 @@ from tests.builders import route, straight_road
         (100, 25, (0, 25, 50, 75, 100)),
         (112, 25, (0, 25, 50, 75, 100, 112)),
         (101, 25, (0, 25, 50, 75, 101)),  # mile 100 would only repeat the destination
+        (10.5, 10, (0, 10.5)),
         (7, 10, (0, 7)),
+        (1, 25, (0, 1)),  # however short the trip, it keeps both ends
         (120, 50, (0, 50, 100, 120)),
     ],
 )

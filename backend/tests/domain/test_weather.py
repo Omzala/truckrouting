@@ -19,6 +19,21 @@ def test_rain_comes_from_the_hour_the_truck_is_in():
     assert burst.at(NOON + hours(3)).rain_in_per_hr == 0
 
 
+def test_gusts_are_the_peak_of_the_hour_the_truck_is_in():
+    rising = forecast(wind=lambda hour: 10 * hour)  # the builder uses the same numbers for gusts
+    assert rising.at(NOON + hours(2.25)).gust_mph == 30
+
+
+def test_readings_are_rounded_to_what_the_driver_sees():
+    """24.96 mph is shown as 25.0, so it has to count as 25.0, which is Moderate."""
+    borderline = forecast(
+        wind=lambda hour: 24.96, rain=lambda hour: 0.0961, snow=lambda hour: 0.4961
+    )
+    reading = borderline.at(NOON)
+    assert (reading.wind_mph, reading.gust_mph) == (25.0, 25.0)
+    assert (reading.rain_in_per_hr, reading.snow_in_per_hr) == (0.10, 0.50)
+
+
 def test_moments_outside_the_forecast_are_refused():
     short = forecast(hours=5)
     short.at(NOON + hours(3.9))

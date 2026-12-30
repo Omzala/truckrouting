@@ -73,6 +73,14 @@ def test_checkpoints_carry_local_time_place_and_reason(plan):
     assert (denver["near"], denver["timezone"]) == ("Denver, CO", "America/Denver")
 
 
+@pytest.mark.parametrize("interval", [10, 25, 50])
+def test_offers_the_three_spacings_of_the_brief(api, trip, three_routes, windy_nebraska, interval):
+    route = post(api, trip | {"interval_miles": interval}).json()["routes"][0]
+    miles = [checkpoint["mile"] for checkpoint in route["checkpoints"]]
+    assert miles[:3] == [0, interval, 2 * interval]
+    assert miles[-1] == route["miles"]
+
+
 def test_departure_without_an_offset_is_local_to_the_origin(plan, trip):
     wall_clock = datetime.fromisoformat(trip["departure"])
     expected = wall_clock.replace(tzinfo=ZoneInfo("America/Chicago")).astimezone(UTC)

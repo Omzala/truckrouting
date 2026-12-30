@@ -29,6 +29,7 @@ def test_names_a_recognisable_town(where, expected):
         ("Saint Louis, MO", "St. Louis, MO"),
         ("ft. worth", "Fort Worth, TX"),
         ("quebec", "Québec, QC"),
+        ("nogales", "Nogales, AZ"),  # not its much larger neighbour in Mexico
     ],
 )
 def test_finds_towns_the_way_drivers_type_them(typed, expected):

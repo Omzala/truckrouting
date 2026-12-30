@@ -1,3 +1,5 @@
+import math
+
 import pytest
 
 from planner.domain.geo import (
@@ -26,10 +28,16 @@ def test_polyline_matches_the_published_example():
     assert decode_polyline("_p~iF~ps|U_ulLnnqC_mqNvxq`@", 5) == points
 
 
-def test_travel_goes_the_distance_in_the_direction_asked():
-    place = travel(CHICAGO, 270, 100)
-    assert distance_miles(CHICAGO, place) == pytest.approx(100)
-    assert bearing_degrees(CHICAGO, place) == pytest.approx(270)
+def test_bearing_between_two_cities():
+    assert bearing_degrees(CHICAGO, DENVER) == pytest.approx(266.5, abs=0.1)
+    assert bearing_degrees(DENVER, CHICAGO) == pytest.approx(75.2, abs=0.1)
+
+
+@pytest.mark.parametrize("bearing", [10, 90, 135, 200, 270])
+def test_travel_goes_the_distance_in_the_direction_asked(bearing):
+    place = travel(CHICAGO, bearing, 400)
+    assert distance_miles(CHICAGO, place) == pytest.approx(400)
+    assert bearing_degrees(CHICAGO, place) == pytest.approx(bearing)
 
 
 def test_position_along_a_path():
@@ -54,6 +62,19 @@ def test_simplifying_keeps_corners_and_distances():
     assert len(simple.points) < 10
     assert corner[399] in simple.points
     assert simple.length == full.length
+
+
+def test_simplifying_moves_no_part_of_the_road_further_than_allowed():
+    winding = Path.through(
+        Coordinate(40 + math.sin(i / 25) / 20, -100 + i / 400) for i in range(800)
+    )
+    simple = winding.simplified(tolerance_miles=0.05)
+    assert len(simple.points) < len(winding.points) / 4
+    moved = [
+        distance_miles(simple.at(mile), point)
+        for mile, point in zip(winding.mileposts, winding.points, strict=True)
+    ]
+    assert 0.02 < max(moved) < 0.06
 
 
 def test_a_path_needs_two_places():

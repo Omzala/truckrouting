@@ -23,6 +23,10 @@ def test_rest_is_added_when_the_rules_require_it(driving, expected):
     assert total_hours(driving) == expected
 
 
+def test_no_rest_is_due_on_arrival():
+    assert build_schedule(8 * HOUR, with_rests=True).rests == ()
+
+
 def test_team_drivers_do_not_stop():
     assert total_hours(30, with_rests=False) == 30
 

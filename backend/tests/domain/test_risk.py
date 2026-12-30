@@ -2,6 +2,7 @@
 
 import pytest
 
+from planner.domain import risk
 from planner.domain.risk import RiskLevel, assess, wind_starts
 from tests.builders import weather
 
@@ -66,6 +67,12 @@ def test_snow_bands(inches, expected):
 )  # fmt: skip
 def test_load_rules(mph, load_lb, expected):
     assert assess(weather(wind=mph), load_lb).level == expected
+
+
+def test_load_rules_never_build_on_each_other(monkeypatch):
+    """Whatever their order, 40 mph with 45,000 lb is Severe and does not climb on to No Travel."""
+    monkeypatch.setattr(risk, "LOAD_RULES", tuple(reversed(risk.LOAD_RULES)))
+    assert assess(weather(wind=40), 45_000).level == SEVERE
 
 
 def test_load_rules_only_affect_wind():
