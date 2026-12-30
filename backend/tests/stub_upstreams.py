@@ -19,6 +19,11 @@ from urllib.parse import parse_qs, urlparse
 from planner.domain.geo import Coordinate, bearing_degrees, distance_miles, travel
 from tests import fakes
 
+# The weather is told from the hour this starts, so that a test sees the same storm at any time of
+# day. By then the storm is eight hours into its crossing, and on its way to the fastest route.
+STARTED = datetime.now(UTC).replace(minute=0, second=0, microsecond=0)
+STORM_HEAD_START_HOURS = 8
+
 CITIES = {
     "Chicago": (41.8756, -87.6244, "Illinois", "Cook County"),
     "Denver": (39.7392, -104.9849, "Colorado", "Denver County"),
@@ -106,7 +111,7 @@ def trip(corners: list[Coordinate], mph: float, names: list[str] | tuple[str, ..
 
 def weather(lat: float, lon: float, moment: datetime) -> dict[str, float]:
     """Breezy plains, with a storm that crosses from Colorado to Lake Michigan every two days."""
-    hours = moment.timestamp() / 3600
+    hours = STORM_HEAD_START_HOURS + (moment - STARTED) / timedelta(hours=1)
     along = (hours % 48) / 48
     storm = Coordinate(39.6 + 3.2 * along, -104 + 17 * along)
     strength = math.exp(-((distance_miles(Coordinate(lat, lon), storm) / 130) ** 2))
