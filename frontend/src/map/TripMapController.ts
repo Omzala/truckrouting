@@ -5,6 +5,7 @@
 
 import {
   AttributionControl,
+  LngLat,
   Map as MapLibreMap,
   Marker,
   NavigationControl,
@@ -16,21 +17,23 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 
 import type { Place } from '../api/types';
 import { formatDuration } from '../lib/format';
-import { boundsOf, type LonLat } from '../lib/geo';
+import { boundsOf, toMercator, type LonLat } from '../lib/geo';
 import { truckAt, type Journey } from '../lib/journey';
 import { readRiskColors } from '../lib/risk';
 import type { HeatmapLayer as Shown, Theme } from '../state/view';
 import { basemap, FIRST_ROAD_LAYER } from './basemap';
-import { calloutPositions } from './callouts';
+import { placeCallouts, type Callout } from './callouts';
 import { HeatmapLayer, type HeatmapContent } from './heatmap/HeatmapLayer';
 import styles from './map.module.css';
 import { addShieldImages } from './shieldImages';
 import {
   addTripLayers,
   CHECKPOINT_LAYER,
+  hang,
   ROUTE_HIT_LAYER,
   setPointedCheckpoint,
   setPreviewData,
+  setRoom,
   setSelectedRoute,
   setTripData,
 } from './tripLayers';
@@ -63,7 +66,8 @@ export class TripMapController {
     maxWidth: 'none',
   });
   private endMarkers: Marker[] = [];
-  private callouts: { routeId: string; marker: Marker }[] = [];
+  private callouts: Callout[] = [];
+  private signs: { routeId: string; marker: Marker }[] = [];
   private trucks: { routeId: string; marker: Marker }[] = [];
 
   private theme: Theme;
@@ -156,24 +160,26 @@ export class TripMapController {
 
   setTrip(journeys: Journey[]): void {
     this.journeys = journeys;
-    for (const { marker } of [...this.callouts, ...this.trucks]) marker.remove();
-    const positions = calloutPositions(journeys);
-    this.callouts = journeys.map((journey, i) => ({
-      routeId: journey.route.id,
-      marker: this.addCallout(journey, positions[i] ?? [0, 0]),
+    for (const { marker } of [...this.signs, ...this.trucks]) marker.remove();
+    this.callouts = journeys.length
+      ? placeCallouts(journeys, this.wholeTrip(journeys.flatMap(({ points }) => points)).screen)
+      : [];
+    this.signs = this.callouts.map((callout) => ({
+      routeId: callout.route.id,
+      marker: this.addSign(callout),
     }));
     this.trucks = journeys.map(({ route }) => ({
       routeId: route.id,
       marker: this.addTruck(),
     }));
-    if (this.isStyleReady) setTripData(this.map, journeys);
+    if (this.isStyleReady) this.showTrip();
     this.moveTrucks();
   }
 
   selectRoute(routeId: string): void {
     this.selected = routeId;
     if (this.isStyleReady && this.journeys.length > 0) setSelectedRoute(this.map, routeId);
-    for (const { routeId: id, marker } of [...this.callouts, ...this.trucks]) {
+    for (const { routeId: id, marker } of [...this.signs, ...this.trucks]) {
       marker.getElement().toggleAttribute('data-selected', id === routeId);
     }
   }
@@ -216,21 +222,62 @@ export class TripMapController {
     this.moveTrucks();
   }
 
-  /** Zooms to fit the whole trip, leaving room for the panels that sit on the map. */
-  frame(points: Iterable<LonLat>): void {
-    this.map.resize(); // on a phone the map was hidden until now, and still thinks it has no size
-    const { clientWidth: width, clientHeight: height } = this.map.getContainer();
-    const side = Math.min(70, width * 0.1);
-    this.map.fitBounds(boundsOf(points), {
-      padding: {
-        top: Math.min(110, height * 0.24),
-        bottom: Math.min(190, height * 0.34),
-        left: side,
-        right: side,
-      },
-      maxZoom: 11,
-      duration: 900,
+  /** Zooms to fit the whole trip. */
+  frame(points: LonLat[]): void {
+    if (this.map.getContainer().clientWidth === 0) return; // hidden behind the form, on a phone
+    this.map.flyTo({ ...this.wholeTrip(points).camera, duration: 900 });
+  }
+
+  /** The camera that has all of a trip in view, and what is then where on screen. */
+  private wholeTrip(points: LonLat[]) {
+    this.map.resize(); // a map that was hidden until now still thinks it has no size
+    const { width, height, left, top } = this.map.getContainer().getBoundingClientRect();
+    const panels = this.panels().map((panel) => ({
+      left: panel.left - left,
+      right: panel.right - left,
+      top: panel.top - top,
+      bottom: panel.bottom - top,
+    }));
+
+    const view = (above: number) => {
+      const side = Math.min(70, Math.max(52, width * 0.1));
+      const below = Math.min(190, height * 0.42);
+      const camera = this.map.cameraForBounds(boundsOf(points), {
+        padding: { top: above, bottom: below, left: side, right: side },
+        maxZoom: 11,
+      });
+      const zoom = camera?.zoom ?? this.map.getZoom();
+      const center = LngLat.convert(camera?.center ?? this.map.getCenter());
+      const scale = 512 * 2 ** zoom;
+      const [middleX, middleY] = toMercator([center.lng, center.lat]);
+      const project = (point: LonLat): [number, number] => {
+        const [x, y] = toMercator(point);
+        return [(x - middleX) * scale + width / 2, (y - middleY) * scale + height / 2];
+      };
+      return { camera: { center, zoom }, screen: { width, height, project, panels } };
+    };
+
+    const usual = view(Math.min(110, height * 0.275));
+    const isCovered = points.some((point) => {
+      const [x, y] = usual.screen.project(point);
+      return panels.some((p) => x > p.left && x < p.right && y > p.top && y < p.bottom);
     });
+    if (!isCovered) return usual;
+    // The legend is only in a corner, so most trips do not have to make room for it.
+    const upper = panels.filter((panel) => panel.bottom < height / 2);
+    return view(Math.max(0, ...upper.map(({ bottom }) => bottom)) + 16);
+  }
+
+  /** What lies on top of the map: the legend, the timeline and the map library's own controls. */
+  private panels(): DOMRect[] {
+    const onMap = this.map.getContainer().parentElement;
+    const panels = onMap?.querySelectorAll('[data-panel], .maplibregl-ctrl') ?? [];
+    return Array.from(panels, (panel) => panel.getBoundingClientRect());
+  }
+
+  private showTrip(): void {
+    setTripData(this.map, this.journeys);
+    setRoom(this.map, this.callouts, this.journeys);
   }
 
   private addLayers(): void {
@@ -241,7 +288,7 @@ export class TripMapController {
     map.addLayer(this.heatmap, FIRST_ROAD_LAYER);
     this.heatmap.setContent(this.heatmapContent);
     addTripLayers(map, this.theme, readRiskColors());
-    setTripData(map, this.journeys);
+    this.showTrip();
     setPreviewData(map, this.preview);
     if (this.selected) {
       setSelectedRoute(map, this.selected);
@@ -310,10 +357,13 @@ export class TripMapController {
     return new Marker({ element, subpixelPositioning: true }).setLngLat([0, 0]).addTo(this.map);
   }
 
-  private addCallout({ route }: Journey, position: LonLat): Marker {
+  private addSign(callout: Callout): Marker {
+    const { route, position, side, post } = callout;
     const element = document.createElement('button');
     element.type = 'button';
     element.className = styles.callout ?? '';
+    element.dataset.side = side;
+    element.style.setProperty('--post', `${post}px`);
     element.dataset.level = route.worst;
     const action = document.createElement('span');
     action.className = 'visually-hidden';
@@ -327,8 +377,6 @@ export class TripMapController {
       event.stopPropagation();
       this.events.onRouteClick(route.id);
     });
-    return new Marker({ element, anchor: 'bottom', offset: [0, -10] })
-      .setLngLat(position)
-      .addTo(this.map);
+    return new Marker({ element, ...hang(callout) }).setLngLat(position).addTo(this.map);
   }
 }

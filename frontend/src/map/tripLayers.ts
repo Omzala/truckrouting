@@ -11,11 +11,12 @@ import type { Feature, FeatureCollection } from 'geojson';
 
 import type { Checkpoint } from '../api/types';
 import { formatClock } from '../lib/format';
-import type { LonLat } from '../lib/geo';
-import type { Journey } from '../lib/journey';
+import { toMercator, type LonLat } from '../lib/geo';
+import { pointAtShare, type Journey } from '../lib/journey';
 import type { RiskColors } from '../lib/risk';
 import type { Theme } from '../state/view';
 import { FIRST_LABEL_LAYER } from './basemap';
+import { REST_SIGN, SIGN, type Callout, type Side } from './callouts';
 
 export const CHECKPOINT_LAYER = 'checkpoint';
 export const ROUTE_HIT_LAYER = 'route-hit';
@@ -26,6 +27,7 @@ const SOURCES = [
   'trip-stretches',
   'trip-checkpoints',
   'trip-rests',
+  'trip-room',
 ] as const;
 type SourceId = (typeof SOURCES)[number];
 
@@ -37,15 +39,47 @@ const TEXT: Record<Theme, string> = { light: '#16211f', dark: '#eef3f1' };
 
 const ROUTE: ExpressionSpecification = ['get', 'route'];
 
+/**
+ * Page elements on the map, which its labels cannot see. Each gets an invisible picture under it, so
+ * that labels stay clear. Labels also keep 10 pixels to themselves, so the round ones are smaller
+ * here than they look.
+ */
+const ROOM = {
+  'room-for-sign': [SIGN.width, SIGN.height],
+  'room-for-truck': [18, 18],
+  'room-for-pin': [4, 14],
+} as const;
+
+interface Hanging {
+  anchor: 'bottom' | 'top' | 'left' | 'right' | 'center';
+  offset: [number, number];
+}
+
+/** How a sign is attached to its spot on the road: by which edge, and how far away. */
+export function hang({ side, post }: Callout): Hanging {
+  const hangings: Record<Side, Hanging> = {
+    above: { anchor: 'bottom', offset: [0, -post] },
+    below: { anchor: 'top', offset: [0, post] },
+    left: { anchor: 'right', offset: [-post, 0] },
+    right: { anchor: 'left', offset: [post, 0] },
+  };
+  return hangings[side];
+}
+
 export function addTripLayers(map: MapLibreMap, theme: Theme, colors: RiskColors): void {
   for (const id of SOURCES) map.addSource(id, { type: 'geojson', data: EMPTY });
   if (!map.hasImage('rest-area')) {
     const sign = drawRestSign();
     if (sign) map.addImage('rest-area', sign, { pixelRatio: 2 });
   }
+  for (const [name, [width, height]] of Object.entries(ROOM)) {
+    if (map.hasImage(name)) continue;
+    map.addImage(name, { width, height, data: new Uint8Array(width * height * 4) });
+  }
   for (const layer of tripLayers(theme, colors)) map.addLayer(layer, FIRST_LABEL_LAYER);
-  // Arrival times go above the town names, since they are what the map is for.
-  map.addLayer(etaLayer(theme));
+  // The map gives room to its top layer first. Arrival times win from town names, and give way to
+  // everything that would cover them.
+  for (const layer of [etaLayer(theme), REST_LAYER, ROOM_LAYER]) map.addLayer(layer);
 }
 
 export function setPreviewData(map: MapLibreMap, lines: LonLat[][]): void {
@@ -65,6 +99,25 @@ export function setTripData(map: MapLibreMap, journeys: Journey[]): void {
   setData(map, 'trip-stretches', journeys.flatMap(stretchesOf));
   setData(map, 'trip-checkpoints', journeys.flatMap(checkpointsOf));
   setData(map, 'trip-rests', journeys.flatMap(restsOf));
+}
+
+/** Keeps labels clear of the signs, and of the truck and the pin at the two ends of the trip. */
+export function setRoom(map: MapLibreMap, callouts: Callout[], journeys: Journey[]): void {
+  const room = (image: keyof typeof ROOM, at: LonLat, hanging: Hanging): Feature => ({
+    type: 'Feature',
+    properties: { image, ...hanging },
+    geometry: { type: 'Point', coordinates: at },
+  });
+  const road = journeys[0]?.points ?? [];
+  setData(map, 'trip-room', [
+    ...callouts.map((callout) => room('room-for-sign', callout.position, hang(callout))),
+    ...road
+      .slice(0, 1)
+      .map((start) => room('room-for-truck', start, { anchor: 'center', offset: [0, 0] })),
+    ...road
+      .slice(-1)
+      .map((end) => room('room-for-pin', end, { anchor: 'center', offset: [0, -17] })),
+  ]);
 }
 
 /** Draws one route boldly, with its rest stops and arrival times, and the others behind it. */
@@ -175,17 +228,6 @@ function tripLayers(theme: Theme, colors: RiskColors): LayerSpecification[] {
       },
     },
     {
-      id: 'rest',
-      type: 'symbol',
-      source: 'trip-rests',
-      filter: none,
-      layout: {
-        'icon-image': 'rest-area',
-        'icon-offset': [0, -22],
-        'icon-allow-overlap': true,
-      },
-    },
-    {
       // Invisible and wide, so that a route can be tapped with a gloved finger.
       id: ROUTE_HIT_LAYER,
       type: 'line',
@@ -195,6 +237,52 @@ function tripLayers(theme: Theme, colors: RiskColors): LayerSpecification[] {
     },
   ];
 }
+
+const REST_LAYER: LayerSpecification = {
+  id: 'rest',
+  type: 'symbol',
+  source: 'trip-rests',
+  filter: ['==', ROUTE, ''],
+  layout: {
+    'icon-image': 'rest-area',
+    'icon-offset': [0, -REST_SIGN.height],
+    'icon-allow-overlap': true,
+  },
+};
+
+const ROOM_LAYER: LayerSpecification = {
+  id: 'room',
+  type: 'symbol',
+  source: 'trip-room',
+  layout: {
+    'icon-image': ['get', 'image'],
+    'icon-anchor': ['get', 'anchor'],
+    'icon-offset': ['array', 'number', 2, ['get', 'offset']],
+    'icon-allow-overlap': true,
+  },
+};
+
+/** Sides of a checkpoint where a label does not cover the road, best first. In ems, y is down. */
+const BESIDE_ROAD: ExpressionSpecification = [
+  'match',
+  ['get', 'road'],
+  // The truck stands on the start, and the pin on the end.
+  'leaves-up',
+  ['literal', ['top', [0, 1.7]]],
+  'leaves-down',
+  ['literal', ['bottom', [0, -1.7]]],
+  'arrives-from-below',
+  ['literal', ['left', [1.5, -1.4], 'right', [-1.5, -1.4]]],
+  'arrives-from-above',
+  ['literal', ['top', [0, 0.8]]],
+  'steep',
+  ['literal', ['left', [0.9, 0], 'right', [-0.9, 0]]],
+  'rising',
+  ['literal', ['bottom-right', [-0.5, -0.5], 'top-left', [0.5, 0.5]]],
+  'falling',
+  ['literal', ['bottom-left', [0.5, -0.5], 'top-right', [-0.5, 0.5]]],
+  ['literal', ['bottom', [0, -0.9], 'top', [0, 0.9]]],
+];
 
 function etaLayer(theme: Theme): LayerSpecification {
   return {
@@ -206,10 +294,9 @@ function etaLayer(theme: Theme): LayerSpecification {
       'text-field': ['get', 'eta'],
       'text-font': ['Noto Sans Bold'],
       'text-size': 12,
-      'text-variable-anchor': ['bottom', 'top', 'right', 'left'],
-      'text-radial-offset': 0.9,
+      'text-variable-anchor-offset': BESIDE_ROAD,
       'text-padding': 10,
-      'symbol-sort-key': ['-', ['get', 'severity']],
+      'symbol-sort-key': ['get', 'rank'],
     },
     paint: {
       'text-color': TEXT[theme],
@@ -242,18 +329,44 @@ const stretchesOf = ({ route, points }: Journey): Feature[] =>
     geometry: { type: 'LineString', coordinates: points.slice(from_vertex, to_vertex + 1) },
   }));
 
-const checkpointsOf = ({ route, points }: Journey): Feature[] =>
-  route.checkpoints.map((checkpoint, index) => ({
+const checkpointsOf = (journey: Journey): Feature[] =>
+  journey.route.checkpoints.map((checkpoint, index) => ({
     type: 'Feature',
     properties: {
-      route: route.id,
+      route: journey.route.id,
       index,
       level: checkpoint.risk.level,
-      severity: severityOf(checkpoint),
+      rank: rankOf(checkpoint, index === 0 || index === journey.route.checkpoints.length - 1),
+      road: roadAt(journey, checkpoint.vertex),
       eta: formatClock(checkpoint.eta, checkpoint.timezone),
     },
-    geometry: { type: 'Point', coordinates: points[checkpoint.vertex] ?? [0, 0] },
+    geometry: { type: 'Point', coordinates: journey.points[checkpoint.vertex] ?? [0, 0] },
   }));
+
+type RoadShape =
+  | 'leaves-up'
+  | 'leaves-down'
+  | 'arrives-from-below'
+  | 'arrives-from-above'
+  | 'flat'
+  | 'steep'
+  | 'rising'
+  | 'falling';
+
+/** How the road runs across the screen near one of its points. */
+export function roadAt(journey: Journey, vertex: number): RoadShape {
+  const length = journey.distances.at(-1) ?? 0;
+  const share = length ? (journey.distances[vertex] ?? 0) / length : 0;
+  const [fromX, fromY] = toMercator(pointAtShare(journey, share - 0.025));
+  const [toX, toY] = toMercator(pointAtShare(journey, share + 0.025));
+  if (share === 0) return toY < fromY ? 'leaves-up' : 'leaves-down';
+  if (share === 1) return toY < fromY ? 'arrives-from-below' : 'arrives-from-above';
+  const across = Math.abs(toX - fromX);
+  const up = Math.abs(toY - fromY);
+  if (up < across * 0.4) return 'flat';
+  if (across < up * 0.4) return 'steep';
+  return toX > fromX === toY < fromY ? 'rising' : 'falling';
+}
 
 const restsOf = ({ route, points }: Journey): Feature[] =>
   route.rests
@@ -264,9 +377,9 @@ const restsOf = ({ route, points }: Journey): Feature[] =>
       geometry: { type: 'Point', coordinates: points[vertex] ?? [0, 0] },
     }));
 
-/** Where labels compete for room, the dangerous checkpoints win. */
-const severityOf = ({ risk }: Checkpoint) =>
-  ['low', 'moderate', 'high', 'severe', 'no_travel'].indexOf(risk.level);
+/** Which labels get room first: departure and arrival, then the most dangerous checkpoints. */
+const rankOf = ({ risk }: Checkpoint, isEnd: boolean) =>
+  isEnd ? -1 : ['no_travel', 'severe', 'high', 'moderate', 'low'].indexOf(risk.level);
 
 /** A blue highway service sign with a bed on it. */
 function drawRestSign(): ImageData | null {

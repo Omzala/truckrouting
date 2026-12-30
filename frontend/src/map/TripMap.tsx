@@ -139,7 +139,7 @@ export default function TripMap({
       <div className={styles.canvas} ref={container} />
       {plan && journey && (
         <>
-          <div className={panels.legend}>
+          <div className={panels.legend} data-panel>
             <MapLegend
               plan={plan}
               field={heatmap?.field ?? null}
@@ -148,7 +148,7 @@ export default function TripMap({
               watchCursor={watchCursor}
             />
           </div>
-          <div className={panels.timeline}>
+          <div className={panels.timeline} data-panel>
             <Timeline plan={plan} journey={journey} />
           </div>
           {checkpoint &&

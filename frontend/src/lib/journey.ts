@@ -77,6 +77,11 @@ export function truckAt({ points, distances, knots }: Journey, seconds: number):
   };
 }
 
+/** The point at a share of the way along the road, from 0 at the start to 1 at the end. */
+export function pointAtShare({ points, distances }: Journey, share: number): LonLat {
+  return alongLine(points, distances, 0, points.length - 1, Math.min(1, Math.max(0, share)));
+}
+
 /** The checkpoint whose stretch of road contains `mile`. */
 export function checkpointAt(route: Route, mile: number): Checkpoint | undefined {
   return route.checkpoints.reduce<Checkpoint | undefined>(

@@ -101,6 +101,43 @@
   font-weight: 800;
 }
 
+/* The post that the sign stands on, down to the road. */
+.callout::after {
+  position: absolute;
+  background: var(--ink);
+  content: '';
+}
+
+.callout[data-side='above']::after,
+.callout[data-side='below']::after {
+  left: calc(50% - 1px);
+  width: 2px;
+  height: var(--post);
+}
+
+.callout[data-side='above']::after {
+  top: 100%;
+}
+
+.callout[data-side='below']::after {
+  bottom: 100%;
+}
+
+.callout[data-side='left']::after,
+.callout[data-side='right']::after {
+  top: calc(50% - 1px);
+  width: var(--post);
+  height: 2px;
+}
+
+.callout[data-side='left']::after {
+  left: 100%;
+}
+
+.callout[data-side='right']::after {
+  right: 100%;
+}
+
 .callout[data-selected] {
   z-index: 2;
   background: var(--ink);
@@ -181,6 +218,12 @@
 
 .popup:global(.maplibregl-popup-anchor-right) :global(.maplibregl-popup-tip) {
   border-left-color: var(--paper);
+}
+
+@media (max-width: 360px) {
+  .wrap :global(.maplibregl-ctrl-attrib) {
+    font-size: 0.6875rem;
+  }
 }
 
 /* Phones show these details in the checkpoint list instead. */
