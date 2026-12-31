@@ -65,7 +65,7 @@ test('the road is read aloud, one sign at a time', async ({ app }) => {
   const said = () => app.evaluate(() => (window as unknown as { said: string[] }).said);
   await expect.poll(async () => (await said()).length).toBe(3);
   expect((await said())[0]).toContain('Leave Chicago, IL');
-  await app.getByRole('button', { name: 'Stop' }).click();
+  await app.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect(app.getByRole('button', { name: 'Listen' })).toBeVisible();
 });
 
