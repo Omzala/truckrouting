@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-import { useView } from './state/view';
+import { ROOM_FOR_CHART, useView } from './state/view';
 import { clock } from './timeline/clock';
 
 interface Targets {
@@ -38,7 +38,8 @@ export function useShortcuts(targets: Targets): void {
       else if (key === ' ' && !view.isRiding) togglePlay();
       else if (key === 'r') view.setRiding(!view.isRiding);
       else if (key === 'escape' && view.isRiding) view.setRiding(false);
-      else if (key === 'c') view.setChartOpen(!view.isChartOpen);
+      else if (key === 'c')
+        view.setChartOpen(!(view.isChartOpen ?? matchMedia(ROOM_FOR_CHART).matches));
       else return;
       event.preventDefault();
     };

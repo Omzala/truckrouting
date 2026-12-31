@@ -14,7 +14,7 @@ import { RISK_LABELS, RISK_LEVELS } from '../lib/risk';
 import { NARROW, useMedia } from '../lib/useMedia';
 import { ConditionIcon } from '../routes/ConditionIcon';
 import { RiskChip } from '../routes/RiskChip';
-import { useView } from '../state/view';
+import { ROOM_FOR_CHART, useView } from '../state/view';
 import { clock, LAST_HOUR, useClockHour, useIsPlaying } from './clock';
 import { RoadChart } from './RoadChart';
 import styles from './Timeline.module.css';
@@ -33,7 +33,8 @@ interface Props {
 export function Timeline({ plan, journey, onOpen }: Props) {
   const isPlaying = useIsPlaying();
   const isNarrow = useMedia(NARROW); // then the chart is with the checkpoints, not on the map
-  const isChartOpen = useView((view) => view.isChartOpen) && !isNarrow;
+  const hasRoom = useMedia(ROOM_FOR_CHART);
+  const isChartOpen = useView((view) => view.isChartOpen ?? hasRoom) && !isNarrow;
   const { setChartOpen, setRiding, hover } = useView.getState();
   return (
     <section className={styles.timeline} aria-label="Forecast over time">

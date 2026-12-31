@@ -10,7 +10,8 @@ interface View {
   theme: Theme;
   heatmap: HeatmapLayer;
   tab: ResultTab;
-  isChartOpen: boolean;
+  /** Null leaves it to the size of the window. */
+  isChartOpen: boolean | null;
   /** The map follows the truck, and the panels make way. */
   isRiding: boolean;
   /** Null follows the recommendation, or the driver's own stop. */
@@ -31,13 +32,13 @@ interface View {
 
 const THEME_KEY = 'haulcast.theme';
 /** The chart needs some height that a small laptop would rather give to the map. */
-const ROOM_FOR_CHART = '(min-width: 1181px) and (min-height: 760px)';
+export const ROOM_FOR_CHART = '(min-width: 1181px) and (min-height: 760px)';
 
 export const useView = create<View>()((set) => ({
   theme: initialTheme(),
   heatmap: 'risk',
   tab: 'routes',
-  isChartOpen: matchMedia(ROOM_FOR_CHART).matches,
+  isChartOpen: null,
   isRiding: false,
   chosenRoute: null,
   hovered: null,
