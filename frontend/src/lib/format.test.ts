@@ -1,6 +1,12 @@
 import { expect, test } from 'vitest';
 
-import { describeWeather, formatDayClock, formatDuration, formatZone } from './format';
+import {
+  describeWeather,
+  formatDayClock,
+  formatDayHour,
+  formatDuration,
+  formatZone,
+} from './format';
 
 test.each([
   [35 * 60, '35 min'],
@@ -34,4 +40,9 @@ test('only mentions rain and snow when there is any', () => {
     kind: 'snow',
     text: '1.50 in/hr',
   });
+});
+
+test('an hourly forecast has no minutes', () => {
+  expect(formatDayHour('2026-12-31T21:00:00Z', 'America/Los_Angeles')).toBe('Thu 1 PM');
+  expect(formatDayHour('2027-01-01T06:00:00Z', 'America/Chicago')).toBe('Fri 12 AM');
 });

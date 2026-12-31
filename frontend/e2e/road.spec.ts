@@ -34,7 +34,7 @@ test('the road ahead has the storm, the official warning and somewhere to park',
   );
 
   // Every sign shows its place on the map, at the time that the truck is there.
-  await road.getByRole('button', { name: /(Severe|No travel) (wind|snow)/ }).click();
+  await road.getByRole('button', { name: /(Severe risk|No travel) from (wind|snow)/ }).click();
   expect(Number(await hourSlider(app).inputValue())).toBeGreaterThan(5);
   await expect(road.locator('[aria-current="step"]')).toContainText(/Severe|No travel/);
 });

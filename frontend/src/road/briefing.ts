@@ -48,6 +48,8 @@ const ORDER: EventKind[] = [
 interface Span {
   first: number;
   last: number;
+  /** Whether there is a checkpoint in it where the road is fine. */
+  isBroken: boolean;
 }
 
 export function buildBriefing(journey: Journey, warnings: OfficialWarning[] = []): RoadEvent[] {
@@ -59,7 +61,7 @@ export function buildBriefing(journey: Journey, warnings: OfficialWarning[] = []
 
   const events: RoadEvent[] = [
     { ...at(points, 0, 'leave'), title: `Leave ${nameOf(start)}`, detail: describeNow(start) },
-    ...spansOf(points, ({ risk }) => (risk.level === 'low' ? null : 'rough')).map((span) =>
+    ...spansOf(points, ({ risk }) => risk.level !== 'low').map((span) =>
       describeWeather(points, span),
     ),
     ...hazardsOf(points),
@@ -77,6 +79,23 @@ export function buildBriefing(journey: Journey, warnings: OfficialWarning[] = []
     (a, b) => a.seconds - b.seconds || ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind),
   );
 }
+
+/** The names of the official warnings in force on the way, the gravest first. */
+export function namesInForce(events: RoadEvent[]): string[] {
+  const met = events.flatMap(({ warning }) => (warning?.is_met ? warning : []));
+  const byGravity = met.sort(
+    (a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity),
+  );
+  return [...new Set(byGravity.map(({ event }) => event))];
+}
+
+const SEVERITIES: OfficialWarning['severity'][] = [
+  'extreme',
+  'severe',
+  'moderate',
+  'minor',
+  'unknown',
+];
 
 /** How many things on the way call for care. */
 export const countTrouble = (events: RoadEvent[]) =>
@@ -98,17 +117,19 @@ function at(points: Checkpoint[], index: number, kind: EventKind) {
   };
 }
 
-/** Runs of neighbouring checkpoints for which `keyOf` gives the same answer, and not null. */
-function spansOf(points: Checkpoint[], keyOf: (point: Checkpoint) => string | null): Span[] {
+/**
+ * Runs of checkpoints for which `is` holds. One in between that differs does not end a run: "on and
+ * off for 75 miles" is easier to remember than two warnings.
+ */
+function spansOf(points: Checkpoint[], is: (point: Checkpoint) => boolean): Span[] {
   const spans: Span[] = [];
-  let open: { key: string; span: Span } | null = null;
   points.forEach((point, i) => {
-    const key = keyOf(point);
-    if (open && key === open.key) open.span.last = i;
-    else if (key === null) open = null;
+    if (!is(point)) return;
+    const open = spans.at(-1);
+    if (!open || i - open.last > 2) spans.push({ first: i, last: i, isBroken: false });
     else {
-      open = { key, span: { first: i, last: i } };
-      spans.push(open.span);
+      open.isBroken ||= i - open.last === 2;
+      open.last = i;
     }
   });
   return spans;
@@ -128,7 +149,7 @@ function describeWeather(points: Checkpoint[], span: Span): RoadEvent {
   return {
     ...at(points, span.first, 'weather'),
     level: risk.level,
-    title: `${RISK_LABELS[risk.level]} ${causes.join(' and ')}`,
+    title: `${RISK_LABELS[risk.level]}${risk.level === 'no_travel' ? '' : ' risk'} from ${causes.join(' and ')}`,
     detail: `${whereabouts(points, span)}. ${
       inside.length > 1 ? `Worst near ${nameOf(worst)} at ${clockAt(worst)}: ` : ''
     }${readings.join(', ')}.`,
@@ -152,10 +173,10 @@ function hazardsOf(points: Checkpoint[]): RoadEvent[] {
   return kinds.flatMap(([hazard, side]) => {
     const matching = ({ advisories }: Checkpoint) =>
       advisories.find((advisory) => advisory.hazard === hazard && advisory.side === side);
-    return spansOf(points, (point) => (matching(point) ? hazard : null)).map((span) => {
+    return spansOf(points, (point) => matching(point) !== undefined).map((span) => {
       const readings = points
         .slice(span.first, span.last + 1)
-        .map((point) => matching(point)?.reading ?? 0);
+        .flatMap((point) => matching(point)?.reading ?? []);
       const event = at(points, span.first, 'hazard');
       return {
         ...event,
@@ -232,9 +253,14 @@ function describeRest(points: Checkpoint[], rest: Rest): RoadEvent {
     time: formatDayClock(begins, zone),
     rest,
     title: nameRest(rest),
-    detail: `${place ? `At ${place}, ${rest.near ?? ''}` : `Around ${rest.near ?? 'here'}`}, until ${formatDayClock(ends, zone)}.${
-      rest.is_planned ? ' Your own stop, to let the weather pass.' : ''
-    }`,
+    detail: [
+      `${place ? `At ${place}, ${rest.near ?? ''}` : `Around ${rest.near ?? 'here'}`}, until ${formatDayClock(ends, zone)}.`,
+      rest.is_planned && 'Your own stop, to let the weather pass.',
+      rest.parking.length === 0 &&
+        'There is no truck stop on our list shortly before it, so look for one early.',
+    ]
+      .filter(Boolean)
+      .join(' '),
   };
 }
 
@@ -287,13 +313,13 @@ function offsetHours(moment: string, timeZone: string): number {
 }
 
 /** "From Stuart, IA to Lincoln, NE, 150 miles" */
-function whereabouts(points: Checkpoint[], { first, last }: Span): string {
+function whereabouts(points: Checkpoint[], { first, last, isBroken }: Span): string {
   const [from, to] = [points[first], points[last]];
   if (!from || !to) return '';
   // Each checkpoint speaks for the road halfway to its neighbours.
   const starts = first === 0 ? 0 : (from.mile + (points[first - 1]?.mile ?? 0)) / 2;
   const ends = last === points.length - 1 ? to.mile : (to.mile + (points[last + 1]?.mile ?? 0)) / 2;
-  const miles = `${formatNumber(ends - starts)} miles`;
+  const miles = `${isBroken ? 'on and off for ' : ''}${formatNumber(ends - starts)} miles`;
   return nameOf(from) === nameOf(to)
     ? `Near ${nameOf(from)}, ${miles}`
     : `From ${nameOf(from)} to ${nameOf(to)}, ${miles}`;

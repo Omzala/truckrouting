@@ -1,4 +1,4 @@
-import { Navigation, Printer, Square, Volume2 } from 'lucide-react';
+import { Navigation, Printer, Siren, Square, Volume2 } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import type { RoadsidePlace, TripPlan } from '../api/types';
@@ -6,7 +6,7 @@ import { formatDayClock, formatDuration, formatMiles, formatNumber } from '../li
 import type { Journey } from '../lib/journey';
 import { clock } from '../timeline/clock';
 import type { TripRequest } from '../trip/tripRequest';
-import type { RoadEvent } from './briefing';
+import { namesInForce, type RoadEvent } from './briefing';
 import { canSpeak, narrate } from './narrate';
 import styles from './RoadAhead.module.css';
 import { RoadSign } from './RoadSign';
@@ -27,6 +27,7 @@ interface Props {
 export function RoadAhead({ trip, plan, journey, events, hasWarnings, onShow, onRide }: Props) {
   const { route } = journey;
   const current = useCurrentEvent(events);
+  const inForce = namesInForce(events);
   const { isReading, start, stop } = useReader(events, onShow);
   const list = useRef<HTMLOListElement>(null);
 
@@ -74,6 +75,15 @@ export function RoadAhead({ trip, plan, journey, events, hasWarnings, onShow, on
           Print
         </button>
       </div>
+
+      {inForce.length > 0 && (
+        <p className={styles.inForce}>
+          <Siren size={20} aria-hidden="true" />
+          <span>
+            <strong>Official warnings on your way:</strong> {inForce.join(', ')}
+          </span>
+        </p>
+      )}
 
       <ol className={styles.road} ref={list}>
         {events.map((event, i) => (

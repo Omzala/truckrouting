@@ -35,7 +35,7 @@ export function StopoverCard(props: Props) {
     <section className={styles.sign}>
       <header>
         <Icon size={30} aria-hidden="true" />
-        <h2>{is_night ? 'Sleep through the storm' : `Let it pass for ${hours} hours`}</h2>
+        <h2>{is_night ? 'Sleep through the storm' : `Let it pass for ${countHours(hours)}`}</h2>
       </header>
       <p>
         {is_night
@@ -88,7 +88,7 @@ function Taken({ plan, stop, isPlanning, onChange }: Props & { stop: TripStop })
     <section className={`${styles.sign} ${styles.taken}`}>
       <p>
         <strong>
-          {stop.hours} hours at {place ?? `mile ${formatNumber(stop.mile)}`}
+          {countHours(stop.hours)} at {place ?? `mile ${formatNumber(stop.mile)}`}
         </strong>{' '}
         {route && describeResult(route, best)}
       </p>
@@ -113,6 +113,8 @@ function describeResult(route: Route, best: Route | undefined): string {
     ? `${calm}. ${compareTimes(route.travel_seconds, best)} than route ${best.id}.`
     : `${calm}.`;
 }
+
+const countHours = (hours: number) => `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
 
 function compareTimes(seconds: number, best: Route): string {
   const later = seconds - best.travel_seconds;

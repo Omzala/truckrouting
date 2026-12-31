@@ -333,7 +333,8 @@ export class TripMapController {
     const insets = insetsOf({ width, height, panels });
 
     const view = (above: number) => {
-      const side = Math.min(70, Math.max(52, (width - insets.left) * 0.08));
+      // Room for the times next to the first and the last checkpoint.
+      const side = Math.min(90, Math.max(52, (width - insets.left) * 0.095));
       const camera = this.map.cameraForBounds(boundsOf(points), {
         padding: {
           top: above,

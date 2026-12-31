@@ -36,6 +36,10 @@ export const formatClock = (moment: string | Date, timeZone: string) =>
 export const formatDayClock = (moment: string | Date, timeZone: string) =>
   `${formatIn(timeZone, { weekday: 'short' }, moment)} ${formatClock(moment, timeZone)}`;
 
+/** "Thu 5 PM", for forecasts that come by the hour */
+export const formatDayHour = (moment: string | Date, timeZone: string) =>
+  formatIn(timeZone, { weekday: 'short', hour: 'numeric' }, moment).replace(',', '');
+
 /** "MST" */
 export function formatZone(moment: string | Date, timeZone: string): string {
   const text = formatIn(timeZone, { hour: 'numeric', timeZoneName: 'short' }, moment);

@@ -52,7 +52,9 @@ def test_a_made_up_storm_has_no_official_warnings(api, trip, three_routes):
 
 
 def test_only_accepts_its_own_tokens(api, plan, upstream):
-    for token in ("", "x", plan["corridor_token"], plan["routes"][0]["warnings_token"][:-1] + "A"):
+    # The last character of a signature holds four bits, so a real one never ends in "B".
+    forged = plan["routes"][0]["warnings_token"][:-1] + "B"
+    for token in ("", "x", plan["corridor_token"], forged):
         assert api.get(WARNINGS, {"token": token}).status_code == 400
     assert not upstream.get(ALERTS).called
 

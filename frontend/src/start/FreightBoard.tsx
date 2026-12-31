@@ -1,5 +1,5 @@
 import type { FreightCorridor, FreightOutlook } from '../api/types';
-import { formatDayClock, formatNumber } from '../lib/format';
+import { formatDayHour, formatNumber } from '../lib/format';
 import { nextQuarterHour } from '../lib/localTime';
 import { HighwayShields } from '../routes/HighwayShields';
 import { RiskChip } from '../routes/RiskChip';
@@ -82,7 +82,7 @@ export function FreightBoard({ outlook, pointed, onPoint, onPlan }: Props) {
 }
 
 const describeWorst = ({ worst: { near, time, timezone } }: FreightCorridor) =>
-  `Near ${near}, ${formatDayClock(time, timezone)}`;
+  `Near ${near}, ${formatDayHour(time, timezone)}`;
 
 export const tripAlong = ({ origin, destination }: FreightCorridor): TripRequest => ({
   ...emptyDraft(),

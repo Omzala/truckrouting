@@ -48,6 +48,24 @@
   color: var(--paper);
 }
 
+/* White with a red edge, like the signs for them along the road. */
+.inForce {
+  display: flex;
+  align-items: flex-start;
+  padding: 10px 13px;
+  border: 2px solid #b8173a;
+  border-radius: var(--radius-small);
+  background: var(--paper);
+  gap: 10px;
+  line-height: 1.35;
+}
+
+.inForce svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--danger);
+}
+
 .road {
   --road-width: 46px;
 

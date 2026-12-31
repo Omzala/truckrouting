@@ -4,7 +4,7 @@ import type { Advisory, Checkpoint, OfficialWarning, Route } from '../api/types'
 import { buildJourney } from '../lib/journey';
 import type { RiskLevel } from '../lib/risk';
 import { sampleRoute } from '../test/sampleRoute';
-import { buildBriefing, countTrouble } from './briefing';
+import { buildBriefing, countTrouble, namesInForce } from './briefing';
 import { toSpeech } from './narrate';
 
 const crosswind: Advisory = { hazard: 'crosswind', reading: 41, side: 'left' };
@@ -43,7 +43,7 @@ describe('bad weather', () => {
     expect(weather).toMatchObject({
       kind: 'weather',
       level: 'severe',
-      title: 'Severe wind',
+      title: 'Severe risk from wind',
       mile: 50,
     });
     expect(weather?.detail).toBe(
@@ -51,15 +51,21 @@ describe('bad weather', () => {
     );
   });
 
-  test('is two events with calm weather in between', () => {
+  const calm: Partial<Checkpoint> = {
+    risk: { level: 'low', wind: 'low', rain: 'low', snow: 'low', load_rule_applied: false },
+  };
+
+  test('is one event if a single checkpoint in between is calm', () => {
     const events = briefing(
-      withCheckpoints({
-        1: rough('high', 36, 50),
-        3: rough('high', 36, 50),
-        2: {
-          risk: { level: 'low', wind: 'low', rain: 'low', snow: 'low', load_rule_applied: false },
-        },
-      }),
+      withCheckpoints({ 1: rough('high', 36, 50), 2: calm, 3: rough('high', 38, 50) }),
+    );
+    expect(kinds(events).filter((kind) => kind === 'weather')).toHaveLength(1);
+    expect(events[1]?.detail).toContain('From Town 1, NE to Town 3, NE, on and off for 150 miles.');
+  });
+
+  test('is two events with a longer calm in between', () => {
+    const events = briefing(
+      withCheckpoints({ 0: rough('high', 36, 50), 1: calm, 2: calm, 3: rough('high', 38, 50) }),
     );
     expect(kinds(events).filter((kind) => kind === 'weather')).toHaveLength(2);
   });
@@ -133,6 +139,17 @@ describe('official warnings', () => {
     );
   });
 
+  test('are named once each, the gravest first', () => {
+    const watch: OfficialWarning = { ...warning, event: 'Flood Watch', severity: 'minor' };
+    const events = briefing({}, [
+      watch,
+      warning,
+      { ...warning, from_mile: 0 },
+      { ...warning, event: 'Avalanche Warning', is_met: false },
+    ]);
+    expect(namesInForce(events)).toEqual(['Blizzard Warning', 'Flood Watch']);
+  });
+
   test('count as trouble only if they are met', () => {
     expect(countTrouble(briefing())).toBe(1); // the severe stretch of the sample
     expect(countTrouble(briefing({}, [warning]))).toBe(2);
@@ -147,4 +164,22 @@ test('is read aloud with whole words', () => {
   expect(spoken).toContain('30 degrees and dry');
   expect(spoken).toContain('1-hour break');
   expect(spoken).not.toMatch(/mph|°F|in\/hr/);
+});
+
+test('says when there is nowhere known to park before a rest', () => {
+  const [rest] = sampleRoute().rests;
+  if (!rest) throw new Error('the sample has a rest');
+  const lot = {
+    name: 'Pilot',
+    kind: 'truck_stop',
+    near: 'Town 1, NE',
+    lat: 0,
+    lon: 1,
+    mile: 90,
+    miles_off_route: 0.2,
+  } as const;
+  const detailWith = (parking: (typeof rest)['parking']) =>
+    briefing({ rests: [{ ...rest, parking }] }).find(({ kind }) => kind === 'rest')?.detail;
+  expect(detailWith([])).toContain('no truck stop on our list');
+  expect(detailWith([lot])).not.toContain('no truck stop');
 });
