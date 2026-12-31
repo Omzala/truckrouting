@@ -20,7 +20,14 @@ from planner.domain.checkpoints import Timetable
 from planner.domain.geo import Coordinate
 from planner.domain.recommendation import Score, score
 from planner.domain.risk import RiskLevel
-from planner.domain.schedule import HOUR, OFF_DUTY_LENGTH, PlannedStop, build_schedule
+from planner.domain.schedule import (
+    HOUR,
+    OFF_DUTY_LENGTH,
+    RESTED,
+    PlannedStop,
+    Shift,
+    build_schedule,
+)
 from planner.domain.truck_stops import RoadsideStop, stops_along
 from planner.domain.weather import Forecast, ForecastOutOfRangeError
 
@@ -54,6 +61,7 @@ def safer_stopover(
     load_lb: int,
     *,
     with_rests: bool,
+    shift: Shift = RESTED,
 ) -> Stopover | None:
     """The stop that avoids most danger, and of those the one that arrives first.
 
@@ -66,7 +74,7 @@ def safer_stopover(
     options = (
         option
         for route, report in enumerate(reports)
-        for option in _stops_on(route, report, forecasts, departure, load_lb, with_rests)
+        for option in _stops_on(route, report, forecasts, departure, load_lb, with_rests, shift)
     )
     # A night costs the same time wherever it is taken, so several often arrive first. Of those,
     # take the calmest.
@@ -90,6 +98,7 @@ def _stops_on(
     departure: datetime,
     load_lb: int,
     with_rests: bool,
+    shift: Shift,
 ) -> Iterator[Stopover]:
     timetable = report.timetable
     road = timetable.route
@@ -97,7 +106,9 @@ def _stops_on(
         driving = road.clock.seconds_at(place.mile)
         for hours in WAIT_HOURS:
             stop = PlannedStop(driving, hours * HOUR)
-            schedule = build_schedule(road.drive_seconds, with_rests=with_rests, stop=stop)
+            schedule = build_schedule(
+                road.drive_seconds, with_rests=with_rests, stop=stop, shift=shift
+            )
             try:
                 stopped = assess_route(
                     timetable.with_schedule(schedule), forecasts, departure, load_lb

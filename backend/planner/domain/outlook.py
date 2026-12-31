@@ -6,7 +6,7 @@ departures without asking the weather service for anything more.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
@@ -30,16 +30,22 @@ class DepartureOption:
 
 
 def departure_outlook(
-    timetables: Sequence[Timetable],
+    timetables_after: Callable[[int], Sequence[Timetable]],
     forecasts: Mapping[Coordinate, Forecast],
     departure: datetime,
     load_lb: int,
 ) -> list[DepartureOption]:
-    """The best route for each hourly departure over the next `OUTLOOK_HOURS` hours."""
+    """The best route for each hourly departure over the next `OUTLOOK_HOURS` hours.
+
+    `timetables_after` gives the routes' timetables for a driver who waits that many hours first,
+    since waiting can use up a shift, or be long enough to start a new one.
+    """
     options = []
     for hours_later in range(OUTLOOK_HOURS + 1):
         leaving = departure + timedelta(hours=hours_later)
-        reports = [assess_route(t, forecasts, leaving, load_lb) for t in timetables]
+        reports = [
+            assess_route(t, forecasts, leaving, load_lb) for t in timetables_after(hours_later)
+        ]
         scores = [score(r) for r in reports]
         best = recommend(scores).route
         options.append(DepartureOption(leaving, best, scores[best], reports[best].exposure.worst))

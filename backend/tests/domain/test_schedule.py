@@ -1,6 +1,14 @@
 import pytest
 
-from planner.domain.schedule import HOUR, PlannedStop, Rest, RestKind, build_schedule
+from planner.domain.schedule import (
+    HOUR,
+    RESTED,
+    PlannedStop,
+    Rest,
+    RestKind,
+    Shift,
+    build_schedule,
+)
 
 
 def total_hours(driving: float, with_rests: bool = True) -> float:
@@ -91,3 +99,26 @@ def test_driving_undoes_elapsed():
     assert schedule.driving(8.2 * HOUR) == 8 * HOUR  # on the break
     assert schedule.driving(20 * HOUR) == 11 * HOUR  # asleep
     assert schedule.driving(99 * HOUR) == 15 * HOUR  # arrived long ago
+
+
+@pytest.mark.parametrize(
+    ("driven", "expected"),
+    [
+        (0, [("break", 8), ("off_duty", 11)]),
+        (6, [("break", 2), ("off_duty", 5), ("break", 13)]),
+        (8, [("break", 0), ("off_duty", 3), ("break", 11)]),  # not another mile without a break
+        (10, [("off_duty", 1), ("break", 9), ("off_duty", 12)]),  # has had that break already
+        (11, [("off_duty", 0), ("break", 8), ("off_duty", 11)]),  # not another mile today
+    ],
+)
+def test_hours_driven_before_the_trip_bring_every_rest_forward(driven, expected):
+    schedule = build_schedule(14 * HOUR, with_rests=True, shift=Shift(driven * HOUR))
+    assert [(r.kind, r.after_driving / HOUR) for r in schedule.rests] == expected
+
+
+def test_waiting_before_the_trip_uses_up_a_shift_that_has_begun():
+    begun = Shift(5 * HOUR)
+    late = build_schedule(9 * HOUR, with_rests=True, shift=begun.after_waiting(6 * HOUR))
+    assert late.rests[0] == Rest(RestKind.OFF_DUTY, 3 * HOUR, 10 * HOUR)  # 5 + 6 + 3 is 14
+    assert begun.after_waiting(10 * HOUR) == RESTED  # ten hours are a night's rest
+    assert RESTED.after_waiting(6 * HOUR) == RESTED  # a shift begins with driving

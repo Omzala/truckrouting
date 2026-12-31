@@ -176,6 +176,7 @@ def test_storm_drill_is_labelled_and_reaches_the_heatmap(api, trip, three_routes
         ({"height_ft": 15.1}, "height_ft"),
         ({"height_ft": "nan"}, "height_ft"),
         ({"hazmat": "maybe"}, "hazmat"),
+        ({"driven_hours": 11.5}, "driven_hours"),
         ({"stop": {"route_id": "D", "mile": 100, "hours": 10}}, "stop"),
         ({"stop": {"route_id": "A", "mile": 0, "hours": 10}}, "stop"),
         ({"stop": {"route_id": "A", "mile": 100, "hours": 7}}, "stop"),
@@ -321,3 +322,30 @@ def test_the_heatmap_knows_where_the_wind_comes_from(api, plan):
     heatmap = api.get(CORRIDOR, {"token": plan["corridor_token"]}).json()
     assert len(heatmap["wind_from_tens"]) == len(heatmap["grid"]["cells"])
     assert {tens for cell in heatmap["wind_from_tens"] for tens in cell} == {27}  # from the west
+
+
+def test_a_driver_in_the_middle_of_a_shift_has_to_rest_sooner(
+    api, trip, three_routes, windy_nebraska
+):
+    rested = post(api, trip).json()
+    tired = post(api, trip | {"driven_hours": 6}).json()
+    assert tired["driven_hours"] == 6
+    first = [plan["routes"][0]["rests"][0]["starts_after_seconds"] for plan in (tired, rested)]
+    assert first[1] - first[0] == pytest.approx(6 * 3600, abs=5)
+    # Leaving ten hours later is a night's rest, so from then on it makes no difference.
+    later = [
+        [option["score"]["travel_minutes"] for option in plan["departure_outlook"]]
+        for plan in (tired, rested)
+    ]
+    assert later[0][:10] != later[1][:10]
+    assert later[0][10:] == later[1][10:]
+
+
+def test_leaving_later_gives_what_the_outlook_said(api, trip, three_routes, windy_nebraska):
+    """A driver who waits four hours in the middle of a shift has used those up as well."""
+    tired = trip | {"driven_hours": 6}
+    promised = post(api, tired).json()["departure_outlook"][4]
+    at_noon = tired | {"departure": trip["departure"].replace("T08", "T12"), "waited_hours": 4}
+    plan = post(api, at_noon).json()
+    best = next(r for r in plan["routes"] if r["id"] == plan["recommendation"]["route_id"])
+    assert (best["id"], best["score"]) == (promised["route_id"], promised["score"])

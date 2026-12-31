@@ -11,7 +11,7 @@ def outlook(storm_hours: range):
     timetable = build_timetable(trip, build_schedule(trip.drive_seconds, with_rests=True), 25)
     windy = forecast(wind=lambda hour: 48 if hour in storm_hours else 10)
     positions = {c.position: windy for c in timetable.checkpoints}
-    return departure_outlook([timetable], positions, NOON, 20_000)
+    return departure_outlook(lambda _: [timetable], positions, NOON, 20_000)
 
 
 def test_suggests_the_first_departure_that_misses_the_storm():

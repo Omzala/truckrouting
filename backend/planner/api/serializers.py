@@ -12,6 +12,7 @@ from rest_framework import serializers
 from planner.domain.checkpoints import INTERVALS_MILES
 from planner.domain.geo import Coordinate, distance_miles
 from planner.domain.places import timezone_at
+from planner.domain.schedule import HOUR, SHIFT_DRIVING_LIMIT, SHIFT_LENGTH_LIMIT, Shift
 from planner.domain.stopover import WAIT_HOURS
 from planner.domain.trucks import STANDARD_HEIGHT_FT, Truck
 from planner.services.trip_planner import ROUTE_IDS, Trip, TripStop
@@ -95,6 +96,12 @@ class TripSerializer(StrictSerializer):
     )
     hazmat = serializers.BooleanField(default=False)
     rest_breaks = serializers.BooleanField(default=True)
+    driven_hours = serializers.FloatField(
+        min_value=0, max_value=SHIFT_DRIVING_LIMIT / HOUR, default=0
+    )
+    waited_hours = serializers.FloatField(
+        min_value=0, max_value=SHIFT_LENGTH_LIMIT / HOUR, default=0
+    )
     storm_drill = serializers.BooleanField(default=False)
     drill_departure = LocalTimeField(required=False, allow_null=True, default=None)
     stop = StopSerializer(required=False, allow_null=True, default=None)
@@ -108,7 +115,8 @@ class TripSerializer(StrictSerializer):
         if attrs["drill_departure"]:
             attrs["drill_departure"] = _checked_drill(attrs["drill_departure"], attrs)
         truck = Truck(attrs.pop("load_lb"), attrs.pop("height_ft"), attrs.pop("hazmat"))
-        return Trip(truck=truck, **attrs)
+        shift = Shift(attrs.pop("driven_hours") * HOUR, attrs.pop("waited_hours") * HOUR)
+        return Trip(truck=truck, shift=shift, **attrs)
 
 
 class PlaceQuerySerializer(StrictSerializer):

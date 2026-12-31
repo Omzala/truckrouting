@@ -25,6 +25,7 @@ from planner.domain.risk import (
     wind_starts,
 )
 from planner.domain.road import RoadCondition
+from planner.domain.schedule import HOUR
 from planner.domain.stopover import Stopover
 from planner.domain.truck_stops import RoadsideStop, last_stops_before
 from planner.domain.weather import Weather
@@ -65,6 +66,7 @@ def trip_plan(plan: TripPlan) -> dict[str, Any]:
         "load_lb": trip.truck.load_lb,
         "height_ft": trip.truck.height_ft,
         "hazmat": trip.truck.hazmat,
+        "driven_hours": trip.shift.driven / HOUR,
         "interval_miles": trip.interval_miles,
         "sources": {
             "routing": plan.routing_source,

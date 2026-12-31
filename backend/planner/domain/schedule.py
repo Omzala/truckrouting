@@ -7,8 +7,8 @@ US hours-of-service rules for property-carrying drivers (49 CFR 395.3):
 * so they must 14 hours after a shift began, however much of it was spent waiting.
 
 A 1,000-mile trip therefore takes about 27 hours, not 17. Ignoring that would look up the weather
-at the wrong time for everything after the first day, so rest is part of the ETA. The driver is
-assumed to start fully rested, and team drivers can switch rest off.
+at the wrong time for everything after the first day, so rest is part of the ETA. A driver can start
+rested or in the middle of a shift, and team drivers can switch rest off.
 
 A driver can also plan a stop of their own, such as waiting for a storm to pass. The rules count it:
 any stop of 30 minutes is a break, and 10 hours off duty is a full rest, whenever it is taken. A
@@ -52,6 +52,25 @@ class PlannedStop:
 
 
 @dataclass(frozen=True, slots=True)
+class Shift:
+    """What the driver has done since their last ten hours off, before this trip."""
+
+    driven: float = 0.0
+    waited: float = 0.0
+    """Time since then that was not spent driving, apart from the break that is due after 8 hours.
+    It uses up the 14 hours all the same."""
+
+    def after_waiting(self, seconds: float) -> Shift:
+        """The shift of a driver who leaves later. Someone rested stays rested."""
+        if self.driven == 0 or seconds >= OFF_DUTY_LENGTH:
+            return RESTED
+        return Shift(self.driven, self.waited + seconds)
+
+
+RESTED = Shift()
+
+
+@dataclass(frozen=True, slots=True)
 class Schedule:
     """Turns driving time into time since departure."""
 
@@ -87,15 +106,27 @@ class Schedule:
 
 
 def build_schedule(
-    drive_seconds: float, *, with_rests: bool, stop: PlannedStop | None = None
+    drive_seconds: float,
+    *,
+    with_rests: bool,
+    stop: PlannedStop | None = None,
+    shift: Shift = RESTED,
 ) -> Schedule:
-    return Schedule(drive_seconds, tuple(_rests(drive_seconds, with_rests, stop)))
+    return Schedule(drive_seconds, tuple(_rests(drive_seconds, with_rests, stop, shift)))
 
 
-def _rests(drive_seconds: float, with_rests: bool, stop: PlannedStop | None) -> list[Rest]:
+def _rests(
+    drive_seconds: float, with_rests: bool, stop: PlannedStop | None, shift: Shift
+) -> list[Rest]:
     rests: list[Rest] = []
-    driven = last_break = shift_start = 0.0
-    waited = 0.0  # breaks and waits since the shift began
+    driven = 0.0
+    # Both are places on the road, in seconds of driving. Before the trip, they are negative.
+    shift_start = last_break = -shift.driven
+    waited = shift.waited  # breaks and waits since the shift began
+    if shift.driven > BREAK_AFTER_DRIVING:
+        # Nobody may get this far without a break, so there has been one, at the last moment.
+        last_break += BREAK_AFTER_DRIVING
+        waited += BREAK_LENGTH
     while True:
         # Where several are due at the same place, the first one here covers the others.
         due = []
@@ -104,9 +135,9 @@ def _rests(drive_seconds: float, with_rests: bool, stop: PlannedStop | None) -> 
             kind = RestKind.OFF_DUTY if is_night else RestKind.WAIT
             due.append(Rest(kind, stop.after_driving, stop.length, is_planned=True))
         if with_rests:
-            shift = min(SHIFT_DRIVING_LIMIT, SHIFT_LENGTH_LIMIT - waited)
+            limit = min(SHIFT_DRIVING_LIMIT, SHIFT_LENGTH_LIMIT - waited)
             due += [
-                Rest(RestKind.OFF_DUTY, max(driven, shift_start + shift), OFF_DUTY_LENGTH),
+                Rest(RestKind.OFF_DUTY, max(driven, shift_start + limit), OFF_DUTY_LENGTH),
                 Rest(RestKind.BREAK, last_break + BREAK_AFTER_DRIVING, BREAK_LENGTH),
             ]
         rest = min(due, key=lambda rest: rest.after_driving, default=None)

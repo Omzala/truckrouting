@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from django.core.cache import cache
 
 from planner.domain.assessment import RouteReport, assess_route
-from planner.domain.checkpoints import build_timetable
+from planner.domain.checkpoints import Timetable, build_timetable
 from planner.domain.corridor import FORECAST_HOURS, CorridorGrid, build_corridor
 from planner.domain.geo import Coordinate
 from planner.domain.outlook import (
@@ -22,7 +22,14 @@ from planner.domain.outlook import (
 from planner.domain.recommendation import Recommendation, Score, recommend, score
 from planner.domain.road import RoadCondition, nights, road_conditions
 from planner.domain.routes import Route
-from planner.domain.schedule import HOUR, PlannedStop, Schedule, build_schedule
+from planner.domain.schedule import (
+    HOUR,
+    RESTED,
+    PlannedStop,
+    Schedule,
+    Shift,
+    build_schedule,
+)
 from planner.domain.stopover import Stopover, safer_stopover
 from planner.domain.truck_stops import RoadsideStop, stops_along
 from planner.domain.trucks import Truck
@@ -57,6 +64,8 @@ class Trip:
     drill_departure: datetime | None = None
     """The departure that the simulated storm was first placed for, if the driver has changed it."""
     stop: TripStop | None = None
+    shift: Shift = RESTED
+    """What the driver has done since their last long rest, before this trip."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,7 +136,7 @@ class TripPlanner:
     def plan(self, trip: Trip) -> TripPlan:
         found = self.routes(trip)
         timetables = [
-            build_timetable(route, _schedule(i, route, trip), trip.interval_miles)
+            build_timetable(route, _schedule(i, route, trip, trip.shift), trip.interval_miles)
             for i, route in enumerate(found.routes)
         ]
         storm = _storm_on(found.routes[0], trip) if trip.storm_drill else None
@@ -142,7 +151,17 @@ class TripPlanner:
         weather, load_lb = forecasts.by_position, trip.truck.load_lb
         reports = tuple(assess_route(t, weather, trip.departure, load_lb) for t in timetables)
         scores = tuple(map(score, reports))
-        outlook = departure_outlook(timetables, weather, trip.departure, load_lb)
+
+        def timetables_after(hours: int) -> list[Timetable]:
+            shift = trip.shift.after_waiting(hours * HOUR)
+            if shift == trip.shift:
+                return timetables
+            return [
+                t.with_schedule(_schedule(i, t.route, trip, shift))
+                for i, t in enumerate(timetables)
+            ]
+
+        outlook = departure_outlook(timetables_after, weather, trip.departure, load_lb)
         return TripPlan(
             trip=trip,
             reports=reports,
@@ -154,7 +173,12 @@ class TripPlanner:
             stopover=None
             if trip.stop
             else safer_stopover(
-                timetables, weather, trip.departure, load_lb, with_rests=trip.rest_breaks
+                timetables,
+                weather,
+                trip.departure,
+                load_lb,
+                with_rests=trip.rest_breaks,
+                shift=trip.shift,
             ),
             corridor=Corridor(
                 build_corridor([r.path for r in found.routes], forecasts.source.heatmap_cells),
@@ -181,11 +205,11 @@ class TripPlanner:
         return ForecastService([storm]) if storm else self._forecasts
 
 
-def _schedule(index: int, route: Route, trip: Trip) -> Schedule:
+def _schedule(index: int, route: Route, trip: Trip, shift: Shift) -> Schedule:
     stop = None
     if trip.stop and trip.stop.route == index:
         stop = PlannedStop(route.clock.seconds_at(trip.stop.mile), trip.stop.hours * HOUR)
-    return build_schedule(route.drive_seconds, with_rests=trip.rest_breaks, stop=stop)
+    return build_schedule(route.drive_seconds, with_rests=trip.rest_breaks, stop=stop, shift=shift)
 
 
 def _guide(
