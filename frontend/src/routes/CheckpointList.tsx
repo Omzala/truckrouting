@@ -1,7 +1,9 @@
-import { BedDouble, Coffee } from 'lucide-react';
+import { BedDouble, Coffee, Hourglass } from 'lucide-react';
 
-import type { Checkpoint, Rest, Route, TripPlan } from '../api/types';
-import { describeWeather, formatDayClock, formatDuration, formatNumber } from '../lib/format';
+import type { Advisory, Checkpoint, Rest, Route, TripPlan } from '../api/types';
+import { describeWeather, formatDayClock, formatNumber } from '../lib/format';
+import { nameRest } from '../lib/rest';
+import { HAZARD_ICONS, nameHazard } from '../road/hazards';
 import { CLOSEST_INTERVAL } from '../trip/tripRequest';
 import { CheckpointCard } from './CheckpointCard';
 import styles from './CheckpointList.module.css';
@@ -88,7 +90,7 @@ export function CheckpointList({ route, plan, pointed, onHover, onOpen, onCheckC
 }
 
 function CheckpointRow({ checkpoint }: { checkpoint: Checkpoint }) {
-  const { eta, timezone, near, mile, weather, risk } = checkpoint;
+  const { eta, timezone, near, mile, weather, risk, advisories } = checkpoint;
   return (
     <>
       <span className={styles.place}>
@@ -105,18 +107,31 @@ function CheckpointRow({ checkpoint }: { checkpoint: Checkpoint }) {
             </span>
           ))}
         </span>
+        {advisories[0] && <HazardMark advisory={advisories[0]} />}
         <RiskChip level={risk.level} />
       </span>
     </>
   );
 }
 
+/** The first thing to watch out for there. Opening the checkpoint shows them all. */
+function HazardMark({ advisory }: { advisory: Advisory }) {
+  const Icon = HAZARD_ICONS[advisory.hazard];
+  return (
+    <span className={styles.hazard} role="img" aria-label={nameHazard(advisory)}>
+      <Icon size={13} aria-hidden="true" />
+    </span>
+  );
+}
+
+const REST_ICONS = { off_duty: BedDouble, break: Coffee, wait: Hourglass };
+
 function RestStop({ rest }: { rest: Rest }) {
-  const Icon = rest.kind === 'off_duty' ? BedDouble : Coffee;
+  const Icon = REST_ICONS[rest.kind];
   return (
     <li className={styles.rest}>
       <Icon size={17} aria-hidden="true" />
-      {formatDuration(rest.seconds)} {rest.kind === 'off_duty' ? 'off duty' : 'break'}
+      {nameRest(rest)}
       {rest.near && ` around ${rest.near}`}
     </li>
   );

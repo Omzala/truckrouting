@@ -1,33 +1,101 @@
+/* The map fills the window. Everything else floats on it. */
 .app {
-  display: grid;
-  height: 100dvh;
-  grid-template-columns: 428px 1fr;
-}
-
-.panel {
-  display: grid;
-  overflow-y: auto;
-  align-content: start;
-  padding: 16px 20px 28px;
-  background: var(--paper);
-  box-shadow: 1px 0 0 var(--line);
-  gap: 18px;
-  overscroll-behavior: contain;
-}
-
-.map {
   position: relative;
+  overflow: hidden;
+  height: 100dvh;
   background: var(--ground);
 }
 
-.results {
-  display: grid;
-  gap: 26px;
-  transition: opacity 0.15s;
+.map {
+  position: absolute;
+  inset: 0;
 }
 
-.results[data-stale] {
-  opacity: 0.5;
+.panel {
+  position: absolute;
+  z-index: 6;
+  top: var(--gap);
+  bottom: var(--gap);
+  left: var(--gap);
+  display: flex;
+  overflow: hidden;
+  width: var(--panel);
+  flex-direction: column;
+  border-radius: var(--radius-panel);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  transition:
+    translate 0.4s cubic-bezier(0.3, 0, 0.1, 1),
+    visibility 0.4s;
+}
+
+/* On a ride, the panel leaves the windscreen free. */
+.app[data-riding] .panel {
+  translate: calc(-100% - 2 * var(--gap));
+  visibility: hidden;
+}
+
+.head {
+  display: grid;
+  flex: none;
+  padding: 14px 20px 0;
+  gap: 12px;
+}
+
+.tabs {
+  flex: none;
+  padding: 4px 20px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.scroll {
+  display: grid;
+  overflow-y: auto;
+  flex: 1;
+  align-content: start;
+  padding: 16px 20px 0;
+  gap: 20px;
+  overscroll-behavior: contain;
+}
+
+.welcome {
+  display: grid;
+  gap: 10px;
+}
+
+.welcome h2 {
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.welcome > p {
+  margin-top: -6px;
+  color: var(--ink-soft);
+}
+
+/* No taller than what is in it, and never past the bottom of the window. */
+.board {
+  position: absolute;
+  z-index: 6;
+  top: var(--gap);
+  right: var(--gap);
+  display: flex;
+  width: 372px;
+  max-height: calc(100dvh - 2 * var(--gap));
+  flex-direction: column;
+  animation: arrive 0.35s ease-out;
+}
+
+.board > * {
+  min-height: 0;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 16px 0;
+  }
 }
 
 .problem {
@@ -63,33 +131,17 @@
   }
 }
 
-/* Orange is the colour of temporary traffic control: this is not the normal state. */
-.simulated {
-  padding: 10px 14px;
-  border-radius: var(--radius-small);
-  background: var(--risk-high);
-  color: var(--on-high);
-}
-
-.caution {
-  padding: 10px 14px;
-  border-radius: var(--radius-small);
-  background: var(--risk-moderate);
-  color: var(--on-moderate);
-}
-
-.sources {
-  color: var(--ink-soft);
-  font-size: 0.875rem;
-}
-
-@media (max-width: 1080px) {
-  .app {
-    grid-template-columns: 372px 1fr;
+/* The map's own controls stand beside the board, not under it. */
+@media (min-width: 1101px) {
+  .app[data-board] .map {
+    --beside: calc(372px + var(--gap));
   }
+}
 
-  .panel {
-    padding-inline: 16px;
+/* The board needs room beside the form and some map to look at. */
+@media (max-width: 1100px) and (min-width: 821px) {
+  .board {
+    display: none;
   }
 }
 
@@ -97,47 +149,100 @@
 @media (max-width: 820px) {
   .app {
     display: flex;
+    overflow: visible;
     height: auto;
     min-height: 100dvh;
     flex-direction: column;
+    background: var(--paper);
   }
 
+  .panel {
+    position: static;
+    overflow: visible;
+    width: auto;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .scroll {
+    overflow: visible;
+  }
+
+  .head,
+  .scroll {
+    padding-inline: 16px;
+  }
+
+  .app[data-stage='results'] .head {
+    padding-bottom: 14px;
+  }
+
+  .board {
+    position: static;
+    width: auto;
+    max-height: none;
+    padding: 0 8px 24px;
+  }
+
+  .board > * {
+    box-shadow: none;
+  }
+
+  .app[data-stage='start'] .map,
   .app[data-stage='form'] .map {
     display: none;
-  }
-
-  .app[data-stage='results'] {
-    background: var(--paper);
-    gap: 14px;
   }
 
   .app[data-stage='results'] .panel {
     display: contents;
   }
 
-  .app[data-stage='results'] .panel > * {
-    margin-inline: 16px;
-  }
-
   .app[data-stage='results'] .map {
     position: sticky;
     z-index: 6;
     top: 0;
-    height: 58dvh;
-    min-height: 400px;
+    height: 56dvh;
+    min-height: 390px;
     flex: none;
-    order: 1;
-    margin: 0;
     box-shadow: var(--shadow);
+    order: 1;
   }
 
-  .app[data-stage='results'] .panel > .results {
+  /* Under the map, on top of what they switch between. */
+  .app[data-stage='results'] .tabs {
+    position: sticky;
+    z-index: 5;
+    top: max(56dvh, 390px);
+    padding-inline: 8px;
+    background: var(--paper);
     order: 2;
-    padding-bottom: 32px;
-    margin-top: 6px;
   }
 
-  .app[data-stage='results'] .panel > header {
-    margin-top: 12px;
+  .app[data-stage='results'] .scroll {
+    order: 3;
+  }
+
+  .app[data-riding] .head,
+  .app[data-riding] .tabs,
+  .app[data-riding] .scroll {
+    display: none;
+  }
+
+  .app[data-riding] .map {
+    height: 100dvh;
+  }
+}
+
+@media print {
+  .app,
+  .panel,
+  .scroll {
+    position: static;
+    display: block;
+    overflow: visible;
+    width: auto;
+    height: auto;
+    padding: 0;
+    box-shadow: none;
   }
 }

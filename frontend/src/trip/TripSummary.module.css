@@ -1,33 +1,106 @@
 .summary {
+  display: grid;
+  gap: 8px;
+}
+
+.line {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding-left: 26px;
+}
+
+/* A small road between the two ends. */
+.line::before {
+  position: absolute;
+  top: 11px;
+  bottom: 11px;
+  left: 7px;
+  width: 2px;
+  background: repeating-linear-gradient(var(--line-strong) 0 4px, transparent 4px 8px);
+  content: '';
+}
+
+.line li {
+  position: relative;
   display: flex;
-  align-items: flex-start;
+  align-items: baseline;
   justify-content: space-between;
   gap: 12px;
 }
 
-.summary h2 {
+.line li::before {
+  position: absolute;
+  top: 5px;
+  left: -26px;
+  width: 16px;
+  height: 16px;
+  border: 5px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+  content: '';
+}
+
+.line li:last-child::before {
+  border-color: var(--sign);
+  border-radius: 4px;
+}
+
+.line strong {
+  overflow: hidden;
   font-size: 1.1875rem;
+  font-weight: 700;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.summary p {
-  margin-top: 3px;
+.line span {
+  flex: none;
   color: var(--ink-soft);
-  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
 }
 
-.summary button {
+.facts {
   display: flex;
+  align-items: center;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  gap: 10px;
+}
+
+.slack {
+  padding: 3px 8px;
+  border-radius: 5px;
+  background: var(--sign);
+  color: var(--sign-ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.slack[data-late='true'] {
+  background: var(--risk-severe);
+  color: var(--on-severe);
+}
+
+.facts button {
+  display: flex;
+  height: 34px;
   flex: none;
   align-items: center;
-  gap: 6px;
-  height: 40px;
   padding: 0 12px;
   border: 1.5px solid var(--line-strong);
   border-radius: var(--radius-small);
-  background: var(--paper);
+  background: none;
+  color: var(--ink);
+  font-size: 0.9375rem;
   font-weight: 700;
+  gap: 6px;
+  margin-left: auto;
 }
 
-.summary button:hover {
+.facts button:hover {
   background: var(--sunk);
 }

@@ -1,0 +1,49 @@
+.ribbon {
+  display: flex;
+  overflow: hidden;
+  height: 12px;
+  border-radius: 4px;
+  gap: 1px;
+  transform-origin: left;
+  animation: unroll 0.45s ease-out;
+}
+
+@keyframes unroll {
+  from {
+    transform: scaleX(0.4);
+    opacity: 0;
+  }
+}
+
+.ribbon i {
+  min-width: 2px;
+  flex-basis: 0;
+}
+
+.ribbon i[data-level='low'] {
+  background: var(--risk-low);
+}
+
+.ribbon i[data-level='moderate'] {
+  background: var(--risk-moderate);
+}
+
+.ribbon i[data-level='high'] {
+  background: var(--risk-high);
+}
+
+.ribbon i[data-level='severe'] {
+  background: var(--risk-severe);
+}
+
+.ribbon i[data-level='no_travel'] {
+  background: var(--risk-no_travel);
+}
+
+.ribbon i[data-level='rest'] {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--service) 0 3px,
+    color-mix(in srgb, var(--service) 40%, var(--paper)) 3px 6px
+  );
+}

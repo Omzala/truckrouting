@@ -1,8 +1,10 @@
 /** Puts the recommendation into words. The numbers and the deciding criterion come from the API. */
 
 import type { Route, Score, TripPlan } from '../api/types';
+import { describeSlack, type Deadline } from '../lib/deadline';
 import { formatDuration, formatNumber } from '../lib/format';
 import { RISK_LABELS, type RiskLevel } from '../lib/risk';
+import { dangerousMiles } from '../trip/savedTrips';
 
 const HAZARDS: [keyof Score, RiskLevel][] = [
   ['no_travel_miles', 'no_travel'],
@@ -43,6 +45,22 @@ function compare(best: Route, other: Route, decidedBy: keyof Score | null): stri
   return saved >= 60
     ? `As safe as route ${other.id}, and ${formatDuration(saved)} faster.`
     : `As safe and as fast as route ${other.id}.`;
+}
+
+/**
+ * What to do if the safest route is late for the appointment, which the brief's ranking does not
+ * weigh. Null when it is on time.
+ */
+export function explainDeadline(plan: TripPlan, deadline: Deadline): string | null {
+  const best = plan.routes.find(({ id }) => id === plan.recommendation.route_id);
+  if (!best || deadline.slack(best.arrival) >= 0) return null;
+  const late = `This gets there ${describeSlack(deadline.slack(best.arrival))}`;
+  const onTime = plan.routes
+    .filter(({ arrival }) => deadline.slack(arrival) >= 0)
+    .sort((a, b) => dangerousMiles(a.score) - dangerousMiles(b.score))[0];
+  if (!onTime) return `${late}, and no other route is on time.`;
+  const hazards = describeHazards(onTime);
+  return `${late}. Route ${onTime.id} is on time, ${hazards ? `but has ${hazards}` : 'with nothing above Moderate'}.`;
 }
 
 /** "62 miles Severe, 18 miles High", or null on a route with neither. */

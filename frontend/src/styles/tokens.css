@@ -6,10 +6,10 @@
 
   --paper: #ffffff;
   --ground: #f3f4f1;
-  --sunk: #eef1ee;
-  --ink: #16211f;
-  --ink-soft: #55635f;
-  --line: #d5dcd8;
+  --sunk: #eff2f0;
+  --ink: #121c1a;
+  --ink-soft: #52615d;
+  --line: #dde3e0;
   --line-strong: #87938f;
   --focus: #1458b8;
   --danger: #a8152f;
@@ -21,6 +21,17 @@
   --sign-ink: #ffffff;
   --sign-ink-soft: #c9e4d9;
   --service: #1d4f91;
+  --service-hover: #17427a;
+  --service-ink-soft: #d3e0f2;
+  --caution: #ffd100;
+  --on-caution: #17130a;
+
+  /* The road that the briefing is told along. */
+  --asphalt: #3b4543;
+  --asphalt-night: #1a2238;
+  --lane-line: #ffd100;
+  /* Behind the hours and miles that are driven in the dark. */
+  --night: #dde1ec;
 
   /* Checked for colour-blind separation. A label or number always says the same thing. */
   --risk-low: #1f9d73;
@@ -34,23 +45,40 @@
   --on-severe: #ffffff;
   --on-no_travel: #ffffff;
 
-  --radius: 10px;
-  --radius-small: 7px;
-  --shadow: 0 1px 2px rgb(16 33 31 / 0.12), 0 8px 28px rgb(16 33 31 / 0.16);
+  /* Lines and areas of the forecast chart. */
+  --chart-wind: #1d4f91;
+  --chart-gust: #a9bfdd;
+  --chart-rain: #2f7fd1;
+  --chart-snow: #7a5cc0;
+  --chart-land: #c9d1cd;
+
+  --radius-panel: 20px;
+  --radius: 12px;
+  --radius-small: 8px;
+  --shadow: 0 1px 2px rgb(16 33 31 / 0.1), 0 10px 34px rgb(16 33 31 / 0.16);
+  --shadow-small: 0 1px 2px rgb(16 33 31 / 0.14), 0 3px 10px rgb(16 33 31 / 0.1);
+
+  /* The panel that floats over the map, and the space around everything that does. */
+  --panel: 432px;
+  --gap: 14px;
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --paper: #121b19;
+  --paper: #131c1a;
   --ground: #0c1312;
-  --sunk: #1c2826;
-  --ink: #edf2f0;
-  --ink-soft: #a3b1ac;
+  --sunk: #1e2a28;
+  --ink: #eef3f1;
+  --ink-soft: #a5b3ae;
   --line: #2b3936;
   --line-strong: #6b7a75;
   --focus: #7db4ff;
   --danger: #ff9aa9;
   --danger-paper: #33161c;
+
+  --asphalt: #3c4745;
+  --asphalt-night: #202a48;
+  --night: #1d2540;
 
   --risk-low: #2eb184;
   --risk-moderate: #f1c035;
@@ -60,5 +88,19 @@
   --on-low: #04170f;
   --on-no_travel: #12041f;
 
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 10px 32px rgb(0 0 0 / 0.5);
+  --chart-wind: #86b4f2;
+  --chart-gust: #41587a;
+  --chart-rain: #5da4ec;
+  --chart-snow: #b49af0;
+  --chart-land: #36433f;
+
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 12px 36px rgb(0 0 0 / 0.55);
+  --shadow-small: 0 1px 2px rgb(0 0 0 / 0.5), 0 3px 10px rgb(0 0 0 / 0.4);
+}
+
+@media (max-width: 1180px) {
+  :root {
+    --panel: 384px;
+    --gap: 10px;
+  }
 }

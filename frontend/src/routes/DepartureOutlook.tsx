@@ -1,19 +1,21 @@
 import { useId, useState } from 'react';
 
 import type { DepartureOption, TripPlan } from '../api/types';
+import { arrivalOf, describeSlack, latestOnTime, type Deadline } from '../lib/deadline';
 import { formatClock, formatDayClock, formatNumber } from '../lib/format';
 import { RISK_LABELS, type RiskLevel } from '../lib/risk';
 import styles from './DepartureOutlook.module.css';
 
 interface Props {
   plan: TripPlan;
+  deadline: Deadline | null;
   /** Plans the trip again for another departure. */
   onLeaveAt: (departure: string) => void;
   isPlanning: boolean;
 }
 
 /** The best route's dangerous miles for every departure in the next 24 hours. */
-export function DepartureOutlook({ plan, onLeaveAt, isPlanning }: Props) {
+export function DepartureOutlook({ plan, deadline, onLeaveAt, isPlanning }: Props) {
   const id = useId();
   const options = plan.departure_outlook;
   const safer = options.findIndex(({ departure }) => departure === plan.safer_departure?.departure);
@@ -23,13 +25,22 @@ export function DepartureOutlook({ plan, onLeaveAt, isPlanning }: Props) {
 
   const zone = plan.origin_timezone;
   const mostMiles = Math.max(1, ...options.map(hazardMiles));
+  const isLate = (option: DepartureOption) =>
+    deadline !== null && deadline.slack(arrivalOf(option)) < 0;
   return (
     <section className={styles.outlook}>
       <h2 id={id}>Leaving later</h2>
-      <p>{summarize(plan)}</p>
+      <p>
+        {summarize(plan)} {deadline && describeLatest(options, deadline, zone)}
+      </p>
       <div className={styles.chart}>
         {options.map((option, i) => (
-          <span key={option.departure} className={styles.column} data-chosen={i === choice}>
+          <span
+            key={option.departure}
+            className={styles.column}
+            data-chosen={i === choice}
+            data-late={isLate(option) || undefined}
+          >
             {HAZARDS.map(({ level, field }) => (
               <i
                 key={level}
@@ -60,7 +71,10 @@ export function DepartureOutlook({ plan, onLeaveAt, isPlanning }: Props) {
           ))}
       </div>
       <div className={styles.choice}>
-        <span>{describe(chosen, zone)}</span>
+        <span>
+          {describe(chosen, zone)}
+          {deadline && `, ${describeSlack(deadline.slack(arrivalOf(chosen)))}`}
+        </span>
         {choice > 0 && (
           <button
             type="button"
@@ -95,6 +109,14 @@ function summarize({ departure_outlook: [planned], safer_departure: safer, ...pl
   return hazardMiles(safer) === 0
     ? `Leave at ${time} and route ${safer.route_id} has nothing above Moderate.`
     : `The safest departure in the next 24 hours is ${time}, on route ${safer.route_id}.`;
+}
+
+function describeLatest(options: DepartureOption[], deadline: Deadline, zone: string): string {
+  const latest = latestOnTime(options, deadline);
+  if (!latest) return 'No departure from now on gets there by your appointment.';
+  // The last hour on the chart is not the last chance, only the end of the chart.
+  if (latest === options.at(-1)) return 'All of them make your appointment.';
+  return `To make your appointment, leave by ${formatDayClock(latest.departure, zone)}.`;
 }
 
 function describe(option: DepartureOption, zone: string): string {

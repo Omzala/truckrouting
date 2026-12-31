@@ -39,6 +39,11 @@ button:disabled {
   outline-offset: 2px;
 }
 
+/* Buttons and tabs answer a press at once, on any screen. */
+button:active:enabled {
+  translate: 0 1px;
+}
+
 ul,
 ol {
   padding: 0;
@@ -60,6 +65,27 @@ h3 {
   height: 1px;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* A printed briefing is for the cab: only the road ahead, in black on white. */
+@media print {
+  :root,
+  :root[data-theme='dark'] {
+    --paper: #ffffff;
+    --ink: #000000;
+    --ink-soft: #333333;
+    --line: #bbbbbb;
+  }
+
+  html,
+  body,
+  #root {
+    height: auto;
+  }
+
+  [data-print='hide'] {
+    display: none !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,4 +1,4 @@
-import { Pause, Play } from 'lucide-react';
+import { ChartLine, MoonStar, Navigation, Pause, Play } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
 
 import type { TripPlan } from '../api/types';
@@ -11,19 +11,30 @@ import {
 } from '../lib/format';
 import { checkpointAt, timeBlocks, truckAt, type Journey } from '../lib/journey';
 import { RISK_LABELS } from '../lib/risk';
+import { NARROW, useMedia } from '../lib/useMedia';
 import { ConditionIcon } from '../routes/ConditionIcon';
 import { RiskChip } from '../routes/RiskChip';
 import { useView } from '../state/view';
 import { clock, LAST_HOUR, useClockHour, useIsPlaying } from './clock';
+import { RoadChart } from './RoadChart';
 import styles from './Timeline.module.css';
 
 const HOUR = 3600;
 const TICKS = [0, 6, 12, 18, 24, 30, 36, 42, 48];
 const LAST_SECOND = LAST_HOUR * HOUR;
 
+interface Props {
+  plan: TripPlan;
+  journey: Journey;
+  onOpen: (checkpoint: number) => void;
+}
+
 /** The 0 to 48 hour forecast slider. Its track shows what the truck meets, hour by hour. */
-export function Timeline({ plan, journey }: { plan: TripPlan; journey: Journey }) {
+export function Timeline({ plan, journey, onOpen }: Props) {
   const isPlaying = useIsPlaying();
+  const isNarrow = useMedia(NARROW); // then the chart is with the checkpoints, not on the map
+  const isChartOpen = useView((view) => view.isChartOpen) && !isNarrow;
+  const { setChartOpen, setRiding, hover } = useView.getState();
   return (
     <section className={styles.timeline} aria-label="Forecast over time">
       <button
@@ -41,12 +52,44 @@ export function Timeline({ plan, journey }: { plan: TripPlan; journey: Journey }
         {isPlaying ? <Pause size={22} /> : <Play size={22} />}
       </button>
       <Readout plan={plan} journey={journey} />
+      <div className={styles.tools}>
+        {!isNarrow && (
+          <button
+            type="button"
+            aria-expanded={isChartOpen}
+            aria-label={isChartOpen ? 'Hide the forecast chart' : 'Show the forecast chart'}
+            title="Forecast chart (C)"
+            onClick={() => {
+              setChartOpen(!isChartOpen);
+            }}
+          >
+            <ChartLine size={19} aria-hidden="true" />
+          </button>
+        )}
+        <button
+          type="button"
+          className={styles.ride}
+          aria-label="Ride along"
+          title="Follow the truck (R)"
+          onClick={() => {
+            setRiding(true);
+          }}
+        >
+          <Navigation size={16} aria-hidden="true" />
+          <span>Ride along</span>
+        </button>
+      </div>
       <Track plan={plan} journey={journey} />
+      {isChartOpen && (
+        <div className={styles.chart}>
+          <RoadChart plan={plan} journey={journey} onPoint={hover} onOpen={onOpen} />
+        </div>
+      )}
     </section>
   );
 }
 
-function Readout({ plan, journey }: { plan: TripPlan; journey: Journey }) {
+export function Readout({ plan, journey }: { plan: TripPlan; journey: Journey }) {
   const hour = useClockHour();
   const wholeMinutes = Math.floor(hour * 60 + 1e-6); // clocks never round up
   const now = new Date(Date.parse(plan.departure) + hour * HOUR * 1000);
@@ -60,7 +103,7 @@ function Readout({ plan, journey }: { plan: TripPlan; journey: Journey }) {
       <p className={styles.time}>
         <strong>
           {formatDayClock(now, zone)} {formatZone(now, zone)}
-        </strong>
+        </strong>{' '}
         <span>{wholeMinutes === 0 ? 'Departure' : `+${formatDuration(wholeMinutes * 60)}`}</span>
       </p>
       {checkpoint && (
@@ -86,7 +129,7 @@ function Readout({ plan, journey }: { plan: TripPlan; journey: Journey }) {
   );
 }
 
-function Track({ plan, journey }: { plan: TripPlan; journey: Journey }) {
+export function Track({ plan, journey }: { plan: TripPlan; journey: Journey }) {
   const input = useRef<HTMLInputElement>(null);
   const blocks = useMemo(() => timeBlocks(journey), [journey]);
 
@@ -104,6 +147,26 @@ function Track({ plan, journey }: { plan: TripPlan; journey: Journey }) {
 
   return (
     <div className={styles.track}>
+      <div className={styles.sky} aria-hidden="true">
+        {journey.route.nights
+          .filter(({ from_seconds }) => from_seconds < LAST_SECOND)
+          .map(({ from_seconds: from, to_seconds: end }) => {
+            const to = Math.min(end, LAST_SECOND);
+            const moon = moonHour(from, to);
+            return (
+              <span key={from} style={{ left: percent(from), width: percent(to - from) }}>
+                {moon !== null && (
+                  <MoonStar
+                    size={13}
+                    style={{
+                      left: `${((moon * HOUR - from) / (to - from)) * 100}%`,
+                    }}
+                  />
+                )}
+              </span>
+            );
+          })}
+      </div>
       <div className={styles.lane} aria-hidden="true">
         {blocks
           .filter(({ from }) => from < LAST_SECOND)
@@ -152,6 +215,13 @@ function Track({ plan, journey }: { plan: TripPlan; journey: Journey }) {
       </div>
     </div>
   );
+}
+
+/** Where the moon stands in a night: between two of the hours under the track, near its middle. */
+function moonHour(from: number, to: number): number | null {
+  const middle = (from + to) / 2 / HOUR;
+  const hour = Math.round((middle - 3) / 6) * 6 + 3;
+  return hour * HOUR > from && hour * HOUR < to ? hour : null;
 }
 
 const percent = (seconds: number) => `${(seconds / LAST_SECOND) * 100}%`;

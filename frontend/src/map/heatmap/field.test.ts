@@ -24,6 +24,7 @@ function corridor(wind: number[][]): Corridor {
       rain_in_per_hr: { scale: 100, values: calm },
       snow_in_per_hr: { scale: 100, values: calm },
     },
+    wind_from_tens: null,
   };
 }
 

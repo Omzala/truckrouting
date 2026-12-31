@@ -4,7 +4,8 @@ import {
   checkDraft,
   emptyDraft,
   fromShareHash,
-  nextDeparture,
+  leavingAt,
+  stoppingAt,
   toShareHash,
   type TripRequest,
 } from './tripRequest';
@@ -25,10 +26,15 @@ const trip: TripRequest = {
     timezone: 'America/Denver',
   },
   departure: '2026-12-30T08:00',
+  deliverBy: '2026-12-31T16:00',
   loadLb: 42_000,
+  heightFt: 14,
+  hazmat: true,
   intervalMiles: 10,
   restBreaks: false,
   stormDrill: true,
+  drillDeparture: '2026-12-30T07:00',
+  stop: { routeId: 'A', mile: 382.9, hours: 10 },
 };
 
 /** The link to `trip`, with one part of it changed by hand. */
@@ -59,8 +65,21 @@ describe('shared links', () => {
     expect(fromShareHash(hash)).toBeNull();
   });
 
-  test('fall back to 25 miles for an interval that is not offered', () => {
+  test('fall back to what is usual for a choice that is not offered', () => {
     expect(fromShareHash(withParam('every', '3'))?.intervalMiles).toBe(25);
+    expect(fromShareHash(withParam('height', '40'))?.heightFt).toBe(13.5);
+  });
+
+  test.each(['', 'A', 'D~100~10', 'A~0~10', 'A~100~99', 'A~x~y'])(
+    'leave out a stop that makes no sense: "%s"',
+    (stop) => {
+      expect(fromShareHash(withParam('stop', stop))?.stop).toBeNull();
+    },
+  );
+
+  test('leave out what has its usual value, to stay short', () => {
+    const plain = { ...trip, heightFt: 13.5, hazmat: false, stop: null, deliverBy: null };
+    expect(toShareHash(plain)).not.toMatch(/height|hazmat|stop|by=/);
   });
 });
 
@@ -72,8 +91,23 @@ test('says what is missing from the form', () => {
   });
 });
 
-test('"now" is the next quarter hour on the clock at the origin', () => {
-  const now = new Date('2026-12-30T14:03:00Z');
-  expect(nextDeparture('America/Chicago', now)).toBe('2026-12-30T08:15');
-  expect(nextDeparture('America/Los_Angeles', now)).toBe('2026-12-30T06:15');
+describe('a simulated storm stays where it was first placed', () => {
+  const planned = { ...trip, drillDeparture: null };
+
+  test('when the trip leaves later, or gets a stop', () => {
+    const later = leavingAt(planned, '2026-12-30T18:00');
+    expect(later).toMatchObject({ departure: '2026-12-30T18:00', stop: null });
+    expect(later.drillDeparture).toBe('2026-12-30T08:00');
+    expect(stoppingAt(planned, null).drillDeparture).toBe('2026-12-30T08:00');
+  });
+
+  test('when that happens twice', () => {
+    const twice = leavingAt(leavingAt(planned, '2026-12-30T18:00'), '2026-12-30T20:00');
+    expect(twice.drillDeparture).toBe('2026-12-30T08:00');
+  });
+
+  test('and a real forecast needs no such thing', () => {
+    const real = { ...planned, stormDrill: false };
+    expect(leavingAt(real, '2026-12-30T18:00').drillDeparture).toBeNull();
+  });
 });

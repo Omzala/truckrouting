@@ -1,0 +1,48 @@
+.dial {
+  display: grid;
+  width: 84px;
+  flex: none;
+  margin: 0;
+  gap: 5px;
+  justify-items: center;
+}
+
+.dial figcaption {
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.ring {
+  fill: var(--sunk);
+}
+
+.truck rect {
+  fill: var(--ink);
+}
+
+.arrow path {
+  fill: none;
+  stroke: var(--ink-soft);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 4;
+}
+
+.arrow[data-level='moderate'] path {
+  stroke: var(--risk-moderate);
+}
+
+.arrow[data-level='high'] path {
+  stroke: var(--risk-high);
+}
+
+.arrow[data-level='severe'] path {
+  stroke: var(--risk-severe);
+}
+
+.arrow[data-level='no_travel'] path {
+  stroke: var(--risk-no_travel);
+}

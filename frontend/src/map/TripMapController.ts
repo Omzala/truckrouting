@@ -15,16 +15,23 @@ import {
 } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 
-import type { Place } from '../api/types';
+import type { FreightCorridor, Place } from '../api/types';
 import { formatDuration } from '../lib/format';
 import { boundsOf, toMercator, type LonLat } from '../lib/geo';
-import { truckAt, type Journey } from '../lib/journey';
+import { headingAt, truckAt, type Journey } from '../lib/journey';
 import { readRiskColors } from '../lib/risk';
 import type { HeatmapLayer as Shown, Theme } from '../state/view';
 import { basemap, FIRST_ROAD_LAYER } from './basemap';
 import { placeCallouts, type Callout, type Screen } from './callouts';
 import { CARD_GAP, cardAnchor } from './cardAnchor';
+import {
+  addFreightLayers,
+  FREIGHT_HIT_LAYER,
+  pointAtFreight,
+  setFreightData,
+} from './freightLayers';
 import { HeatmapLayer, type HeatmapContent } from './heatmap/HeatmapLayer';
+import { insetsOf } from './insets';
 import styles from './map.module.css';
 import { addShieldImages } from './shieldImages';
 import {
@@ -38,11 +45,22 @@ import {
   setSelectedRoute,
   setTripData,
 } from './tripLayers';
+import type { WindField } from './wind/flow';
+import { WindLayer } from './wind/WindLayer';
 
 // Served from our own address, so the security policy needs no exception for workers.
 setWorkerUrl(workerUrl);
 
-const UNITED_STATES: LngLatBoundsLike = [-124.5, 25, -67, 49];
+const LOWER_48: LngLatBoundsLike = [-124.5, 25, -67, 49];
+
+/** Close enough to see the bends of the road, and high enough to see the weather ahead. */
+const RIDE_ZOOM = 8.4;
+const RIDE_PITCH = 58;
+
+const STREAK_COLORS: Record<Theme, [number, number, number]> = {
+  light: [0.06, 0.13, 0.12],
+  dark: [1, 1, 1],
+};
 const TRUCK_ICON =
   'M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14M7 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM17 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z';
 
@@ -54,11 +72,14 @@ export interface MapEvents {
   onBackgroundClick: () => void;
   /** The place under the cursor, or null when it leaves the map. */
   onCursor: (place: LonLat | null) => void;
+  onFreightHover: (corridor: string | null) => void;
+  onFreightClick: (corridor: string) => void;
 }
 
 export class TripMapController {
   private readonly map: MapLibreMap;
   private heatmap: HeatmapLayer;
+  private wind: WindLayer;
   private readonly popup = new Popup({
     closeButton: false,
     closeOnClick: false,
@@ -77,6 +98,10 @@ export class TripMapController {
   private selected = '';
   private pointed: number | null = null;
   private heatmapContent: HeatmapContent | null = null;
+  private windField: WindField | null = null;
+  private freight: FreightCorridor[] = [];
+  private pointedFreight: string | null = null;
+  private isRiding = false;
   private shown: Shown = 'risk';
   private hour = 0;
   private isStyleReady = false;
@@ -88,10 +113,11 @@ export class TripMapController {
   ) {
     this.theme = theme;
     this.heatmap = new HeatmapLayer(readRiskColors());
+    this.wind = new WindLayer(STREAK_COLORS[theme]);
     this.map = new MapLibreMap({
       container,
       style: basemap(theme),
-      bounds: UNITED_STATES,
+      bounds: LOWER_48,
       fitBoundsOptions: { padding: 20 },
       attributionControl: false,
       dragRotate: false,
@@ -104,8 +130,8 @@ export class TripMapController {
     });
     this.map.touchZoomRotate.disableRotation();
     this.map.keyboard.disableRotation();
-    this.map.addControl(new NavigationControl({ showCompass: false }), 'top-left');
     this.map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
+    this.map.addControl(new NavigationControl({ showCompass: false }), 'bottom-right');
 
     this.map.on('style.load', () => {
       this.isStyleReady = true;
@@ -130,6 +156,7 @@ export class TripMapController {
     this.theme = theme;
     this.isStyleReady = false;
     this.heatmap = new HeatmapLayer(readRiskColors());
+    this.wind = new WindLayer(STREAK_COLORS[theme]);
     this.map.setStyle(basemap(theme), { diff: false });
   }
 
@@ -202,10 +229,19 @@ export class TripMapController {
     const journey = this.journeys.find(({ route }) => route.id === this.selected);
     const position = journey?.points[journey.route.checkpoints[index]?.vertex ?? -1];
     if (!position) return;
+    if (this.isRiding) return;
     const { x, y } = this.map.project(position);
-    const { clientWidth: width, clientHeight: height } = this.map.getContainer();
-    const isVisible = x > 60 && x < width - 60 && y > 180 && y < height - 220;
-    if (!isVisible) this.map.easeTo({ center: position, duration: 600 });
+    const area = this.screen();
+    const { left, right, bottom } = insetsOf(area);
+    const isVisible =
+      x > left + 60 && x < area.width - right - 60 && y > 180 && y < area.height - bottom - 40;
+    if (isVisible) return;
+    // Into the middle of what the panels leave free, which is not the middle of the map.
+    this.map.easeTo({
+      center: position,
+      offset: [(left - right) / 2, -bottom / 2],
+      duration: 600,
+    });
   }
 
   setHeatmap(content: HeatmapContent | null): void {
@@ -213,33 +249,96 @@ export class TripMapController {
     this.heatmap.setContent(content);
   }
 
+  setWind(field: WindField | null): void {
+    this.windField = field;
+    this.wind.setField(field);
+  }
+
   setShown(shown: Shown): void {
     this.shown = shown;
     this.heatmap.setShown(shown);
+    this.wind.setShown(shown === 'wind');
   }
 
   setHour(hour: number): void {
     this.hour = hour;
     this.heatmap.setHour(hour);
+    this.wind.setHour(hour);
     this.moveTrucks();
+    if (this.isRiding) this.followTruck();
+  }
+
+  /** The country's freight corridors, for the start page. None once there is a trip. */
+  setFreight(corridors: FreightCorridor[]): void {
+    this.freight = corridors;
+    if (this.isStyleReady) setFreightData(this.map, corridors);
+  }
+
+  pointAtFreight(corridor: string | null): void {
+    this.pointedFreight = corridor;
+    if (this.isStyleReady) pointAtFreight(this.map, corridor);
+  }
+
+  /** Follows the truck from behind and above, or goes back to the whole trip seen from the top. */
+  setRiding(isRiding: boolean): void {
+    if (isRiding === this.isRiding) return;
+    this.isRiding = isRiding;
+    if (isRiding) {
+      this.followTruck(1200);
+      return;
+    }
+    this.map.stop();
+    this.map.jumpTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0 } });
+    this.frame(this.journeys.flatMap(({ points }) => points));
   }
 
   /** Zooms to fit the whole trip. */
   frame(points: LonLat[]): void {
-    if (this.map.getContainer().clientWidth === 0) return; // hidden behind the form, on a phone
+    // Without a size, the map is hidden behind the form on a phone.
+    if (this.isRiding || points.length === 0 || this.map.getContainer().clientWidth === 0) return;
     this.map.flyTo({ ...this.wholeTrip(points).camera, duration: 900 });
+  }
+
+  /** Shows the whole country in the space that the panels leave. */
+  frameCountry(): void {
+    if (this.map.getContainer().clientWidth === 0) return;
+    const { left, right, top, bottom } = insetsOf(this.screen());
+    this.map.fitBounds(LOWER_48, {
+      padding: { left: left + 24, right: right + 24, top: top + 24, bottom: bottom + 24 },
+      duration: 700,
+    });
+  }
+
+  private followTruck(duration = 0): void {
+    const journey = this.journeys.find(({ route }) => route.id === this.selected);
+    if (!journey) return;
+    const { position, mile } = truckAt(journey, this.hour * 3600);
+    const target = headingAt(journey, mile);
+    // Turn a little of the way on each frame, so that bends feel like a road and not like a switch.
+    const turn = ((target - this.map.getBearing() + 540) % 360) - 180;
+    const bearing = this.map.getBearing() + (duration > 0 ? turn : turn * 0.06);
+    // The truck sits low on the screen, because the road ahead matters more than the road behind.
+    const padding = { top: this.map.getContainer().clientHeight * 0.28, bottom: 0 };
+    const camera = { center: position, zoom: RIDE_ZOOM, pitch: RIDE_PITCH, bearing, padding };
+    if (duration > 0) this.map.easeTo({ ...camera, duration, essential: true });
+    else if (!this.map.isMoving()) this.map.jumpTo(camera);
   }
 
   /** The camera that has all of a trip in view, and what is then where on screen. */
   private wholeTrip(points: LonLat[]) {
     this.map.resize(); // a map that was hidden until now still thinks it has no size
     const { width, height, panels } = this.screen();
+    const insets = insetsOf({ width, height, panels });
 
     const view = (above: number) => {
-      const side = Math.min(70, Math.max(52, width * 0.1));
-      const below = Math.min(190, height * 0.42);
+      const side = Math.min(70, Math.max(52, (width - insets.left) * 0.08));
       const camera = this.map.cameraForBounds(boundsOf(points), {
-        padding: { top: above, bottom: below, left: side, right: side },
+        padding: {
+          top: above,
+          bottom: Math.min(insets.bottom + 48, height * 0.5),
+          left: insets.left + side,
+          right: insets.right + side,
+        },
         maxZoom: 11,
       });
       const zoom = camera?.zoom ?? this.map.getZoom();
@@ -253,22 +352,21 @@ export class TripMapController {
       return { camera: { center, zoom }, screen: { width, height, project, panels } };
     };
 
-    const usual = view(Math.min(110, height * 0.275));
+    const usual = view(Math.min(84, height * 0.2));
     const isCovered = points.some((point) => {
       const [x, y] = usual.screen.project(point);
       return panels.some((p) => x > p.left && x < p.right && y > p.top && y < p.bottom);
     });
     if (!isCovered) return usual;
     // The legend is only in a corner, so most trips do not have to make room for it.
-    const upper = panels.filter((panel) => panel.bottom < height / 2);
+    const upper = panels.filter((panel) => panel.bottom < height / 2 && panel.top >= 0);
     return view(Math.max(0, ...upper.map(({ bottom }) => bottom)) + 16);
   }
 
   /** The size of the map, and what lies on top: legend, timeline and the library's own controls. */
   private screen(): Pick<Screen, 'width' | 'height' | 'panels'> {
-    const container = this.map.getContainer();
-    const { width, height, left, top } = container.getBoundingClientRect();
-    const onMap = container.parentElement?.querySelectorAll('[data-panel], .maplibregl-ctrl') ?? [];
+    const { width, height, left, top } = this.map.getContainer().getBoundingClientRect();
+    const onMap = document.querySelectorAll('[data-panel], .maplibregl-ctrl');
     const panels = Array.from(onMap, (element) => {
       const panel = element.getBoundingClientRect();
       return {
@@ -304,6 +402,13 @@ export class TripMapController {
     this.heatmap.setHour(this.hour);
     map.addLayer(this.heatmap, FIRST_ROAD_LAYER);
     this.heatmap.setContent(this.heatmapContent);
+    this.wind.setShown(this.shown === 'wind');
+    this.wind.setHour(this.hour);
+    map.addLayer(this.wind, FIRST_ROAD_LAYER);
+    this.wind.setField(this.windField);
+    addFreightLayers(map, this.theme, readRiskColors());
+    setFreightData(map, this.freight);
+    pointAtFreight(map, this.pointedFreight);
     addTripLayers(map, this.theme, readRiskColors());
     this.showTrip();
     setPreviewData(map, this.preview);
@@ -324,6 +429,17 @@ export class TripMapController {
     });
     map.on('mouseout', () => {
       events.onCursor(null);
+    });
+    map.on('click', FREIGHT_HIT_LAYER, ({ features }) => {
+      const corridor: unknown = features?.at(-1)?.properties.id;
+      if (typeof corridor === 'string') events.onFreightClick(corridor);
+    });
+    map.on('mousemove', FREIGHT_HIT_LAYER, ({ features }) => {
+      const corridor: unknown = features?.at(-1)?.properties.id;
+      if (typeof corridor === 'string') events.onFreightHover(corridor);
+    });
+    map.on('mouseleave', FREIGHT_HIT_LAYER, () => {
+      events.onFreightHover(null);
     });
     map.on('click', ({ point }) => {
       if (this.journeys.length === 0 || !this.isStyleReady) return;
@@ -347,7 +463,7 @@ export class TripMapController {
     map.on('mouseleave', CHECKPOINT_LAYER, () => {
       events.onCheckpointHover(null);
     });
-    for (const layer of [ROUTE_HIT_LAYER, CHECKPOINT_LAYER]) {
+    for (const layer of [ROUTE_HIT_LAYER, CHECKPOINT_LAYER, FREIGHT_HIT_LAYER]) {
       map.on('mouseenter', layer, () => (canvas.style.cursor = 'pointer'));
       map.on('mouseleave', layer, () => (canvas.style.cursor = ''));
     }

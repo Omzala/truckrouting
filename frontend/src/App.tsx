@@ -1,29 +1,33 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 
 import { ApiError } from './api/client';
-import { useTripPlan } from './api/queries';
+import { useFreightOutlook, useTripPlan, useWarnings } from './api/queries';
 import type { Route } from './api/types';
 import styles from './App.module.css';
 import { Header } from './Header';
+import { readDeadline } from './lib/deadline';
 import { buildJourney } from './lib/journey';
 import { MapBoundary } from './map/MapBoundary';
-import { CheckpointList } from './routes/CheckpointList';
-import { DepartureOutlook } from './routes/DepartureOutlook';
-import { RouteList } from './routes/RouteList';
-import { useShownCheckpoint, useView } from './state/view';
+import { buildBriefing, countTrouble, type RoadEvent } from './road/briefing';
+import { Tabs } from './routes/Tabs';
+import { TripResults } from './routes/TripResults';
+import { corridorId, FreightBoard, tripAlong } from './start/FreightBoard';
+import { useView } from './state/view';
 import { clock } from './timeline/clock';
 import { Examples } from './trip/Examples';
+import { QuickEntry } from './trip/QuickEntry';
+import { SavedTrips } from './trip/SavedTrips';
+import { useSavedTrips } from './trip/savedTrips';
 import { TripForm } from './trip/TripForm';
 import {
-  CLOSEST_INTERVAL,
   emptyDraft,
   fromShareHash,
-  toLocalTime,
   toShareHash,
   type TripDraft,
   type TripRequest,
 } from './trip/tripRequest';
 import { TripSummary } from './trip/TripSummary';
+import { useShortcuts } from './useShortcuts';
 
 // The map library is about three times the size of the rest of the app, so the form does not wait
 // for it.
@@ -36,128 +40,196 @@ function openCheckpoint(route: Route, index: number) {
   useView.getState().open(index);
 }
 
+function showEvent({ seconds, checkpoint }: RoadEvent) {
+  clock.pause();
+  clock.set(seconds / 3600);
+  useView.getState().open(checkpoint);
+}
+
 export function App() {
   const [shared] = useState(() => fromShareHash(location.hash));
   const [draft, setDraft] = useState<TripDraft>(() => shared ?? emptyDraft());
   const [trip, setTrip] = useState<TripRequest | null>(shared);
   const [isEditing, setIsEditing] = useState(shared === null);
+  const [pointedFreight, setPointedFreight] = useState<string | null>(null);
+  const quickEntry = useRef<HTMLInputElement>(null);
+  const scroll = useRef<HTMLDivElement>(null);
 
   const { preview, plan, isOutdated, error, isPlanning } = useTripPlan(trip);
+  const freight = useFreightOutlook(trip === null);
   const journeys = useMemo(() => plan?.routes.map(buildJourney) ?? [], [plan]);
 
-  const { chosenRoute, theme, chooseRoute, hover } = useView();
-  const checkpoint = useShownCheckpoint();
-  const selectedId = chosenRoute ?? plan?.recommendation.route_id ?? '';
-  const selected = plan?.routes.find(({ id }) => id === selectedId);
+  const { chosenRoute, theme, tab, isRiding, chooseRoute, setTab, setRiding } = useView();
+  const selectedId = chosenRoute ?? trip?.stop?.routeId ?? plan?.recommendation.route_id ?? '';
+  const journey = journeys.find(({ route }) => route.id === selectedId) ?? journeys[0];
+  const warnings = useWarnings(journey?.route.warnings_token);
+  const events = useMemo(
+    () => (journey ? buildBriefing(journey, warnings.data) : []),
+    [journey, warnings.data],
+  );
+  const deadline = useMemo(
+    () => (plan && trip ? readDeadline(trip.deliverBy, plan.destination_timezone) : null),
+    [plan, trip],
+  );
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
+
+  // Remember every finished plan, except the drills: those say nothing about the real road.
+  const change = useSavedTrips((saved) => saved.change);
+  const isReal = plan !== undefined && !plan.sources.weather_is_simulated;
+  useEffect(() => {
+    if (trip && plan && isReal && !isOutdated) useSavedTrips.getState().save(trip, plan);
+  }, [trip, plan, isReal, isOutdated]);
 
   const submit = (request: TripRequest) => {
     setDraft(request);
     setTrip(request);
     setIsEditing(false);
     chooseRoute(null);
+    setRiding(false);
     clock.pause();
     clock.set(0);
     history.replaceState(null, '', toShareHash(request));
   };
 
   const showsForm = isEditing || !plan || error !== null;
+  // Another trip or tab starts at its top, wherever the last one was left.
+  useEffect(() => {
+    scroll.current?.scrollTo(0, 0);
+    if (scroll.current && scroll.current.getBoundingClientRect().top < 0) window.scrollTo(0, 0);
+  }, [showsForm, trip, tab]);
+
+  const isStart = trip === null;
+  const board = isStart ? freight.data : undefined;
+  const planFreight = (id: string) => {
+    const corridor = board?.corridors.find((candidate) => corridorId(candidate) === id);
+    if (corridor) submit(tripAlong(corridor));
+  };
+  useShortcuts({
+    routes: plan && !showsForm ? plan.routes.map(({ id }) => id) : [],
+    focusEntry: () => quickEntry.current?.focus(),
+  });
+
   const fields = error instanceof ApiError ? error.fields : {};
   return (
-    <div className={styles.app} data-stage={plan && !showsForm ? 'results' : 'form'}>
-      <main className={styles.panel}>
-        <Header canShare={plan !== undefined && !showsForm} />
-
-        {trip && plan && !showsForm ? (
-          <TripSummary
-            trip={trip}
-            plan={plan}
-            onEdit={() => {
-              setIsEditing(true);
-            }}
-          />
-        ) : (
-          <TripForm
-            draft={draft}
-            onChange={(change) => {
-              // A place can arrive after other fields have changed, so never build on an old draft.
-              setDraft((current) => ({ ...current, ...change }));
-            }}
-            onSubmit={submit}
-            serverErrors={fields}
-            isPlanning={isPlanning}
-            submitLabel={plan ? 'Update trip' : 'Plan trip'}
-          />
-        )}
-
-        {error && !isPlanning && (
-          <p className={styles.problem} role="alert">
-            {Object.values(fields)[0] ?? error.message}
-          </p>
-        )}
-        {isPlanning && !plan && (
-          <p className={styles.progress} role="status">
-            {preview
-              ? `Found ${preview.length} routes. Checking the weather along them, for the time you’ll be there.`
-              : 'Finding your routes.'}
-          </p>
-        )}
-        {!trip && <Examples onPick={submit} />}
-
-        {trip && plan && selected && !showsForm && (
-          <div className={styles.results} data-stale={isOutdated || undefined}>
-            <p className="visually-hidden" role="status">
-              {plan.routes.length} routes found. Route {plan.recommendation.route_id} is
-              recommended.
-            </p>
-            {plan.sources.weather_is_simulated && (
-              <p className={styles.simulated}>
-                <strong>Simulated storm.</strong> This is not a real forecast. Edit the trip to turn
-                it off.
-              </p>
-            )}
-            {!plan.sources.routes_are_for_trucks && (
-              <p className={styles.caution}>
-                <strong>These are car routes.</strong> The truck routing service doesn’t cover this
-                trip right now. Check low bridges and weight limits yourself.
-              </p>
-            )}
-            <RouteList trip={trip} plan={plan} selectedId={selectedId} onSelect={chooseRoute} />
-            <DepartureOutlook
-              key={plan.corridor_token}
+    <div
+      className={styles.app}
+      data-stage={showsForm ? (isStart ? 'start' : 'form') : 'results'}
+      data-riding={isRiding || undefined}
+      data-board={board !== undefined || undefined}
+    >
+      <main className={styles.panel} data-panel inert={isRiding}>
+        <div className={styles.head} data-print="hide">
+          <Header canShare={plan !== undefined && !showsForm} />
+          {trip && plan && !showsForm && (
+            <TripSummary
+              trip={trip}
               plan={plan}
-              isPlanning={isPlanning}
-              onLeaveAt={(departure) => {
-                submit({
-                  ...trip,
-                  departure: toLocalTime(new Date(departure), trip.origin.timezone),
-                });
+              route={journey?.route}
+              deadline={deadline}
+              onEdit={() => {
+                setIsEditing(true);
               }}
             />
-            <CheckpointList
-              route={selected}
-              plan={plan}
-              pointed={checkpoint}
-              onHover={hover}
-              onOpen={(index) => {
-                openCheckpoint(selected, index);
-              }}
-              onCheckCloser={() => {
-                submit({ ...trip, intervalMiles: CLOSEST_INTERVAL });
-              }}
+          )}
+        </div>
+        {!showsForm && (
+          <div className={styles.tabs} data-print="hide">
+            <Tabs
+              tabs={[
+                { id: 'routes', name: 'Routes' },
+                { id: 'road', name: 'Road ahead', count: countTrouble(events) },
+                { id: 'checkpoints', name: 'Checkpoints' },
+              ]}
+              selected={tab}
+              onSelect={setTab}
             />
-            <p className={styles.sources}>
-              Routes from {plan.sources.routing}, weather from {plan.sources.weather}. Check posted
-              signs and official closures before you drive.
-            </p>
           </div>
         )}
+
+        <div className={styles.scroll} ref={scroll}>
+          {showsForm && (
+            <>
+              {isStart && (
+                <>
+                  <div className={styles.welcome}>
+                    <h2>Where are you headed?</h2>
+                    <p>
+                      Haulcast checks the weather on every route for the time you’ll be there, and
+                      picks the safest one.
+                    </p>
+                    <QuickEntry ref={quickEntry} onPlan={submit} />
+                    <Examples onPick={submit} />
+                  </div>
+                  <SavedTrips onOpen={submit} />
+                </>
+              )}
+              <TripForm
+                draft={draft}
+                onChange={(changes) => {
+                  // A place can arrive after other fields have changed, so never build on an old
+                  // draft.
+                  setDraft((current) => ({ ...current, ...changes }));
+                }}
+                onSubmit={submit}
+                serverErrors={fields}
+                isPlanning={isPlanning}
+                submitLabel={plan ? 'Update trip' : 'Plan trip'}
+                status={
+                  <>
+                    {error && !isPlanning && (
+                      <p className={styles.problem} role="alert">
+                        {Object.values(fields)[0] ?? error.message}
+                      </p>
+                    )}
+                    {isPlanning && !plan && (
+                      <p className={styles.progress} role="status">
+                        {preview
+                          ? `Found ${preview.length} routes. Checking the weather along them, for the time you’ll be there.`
+                          : 'Finding your routes.'}
+                      </p>
+                    )}
+                  </>
+                }
+              />
+            </>
+          )}
+          {trip && plan && journey && !showsForm && (
+            <TripResults
+              trip={trip}
+              plan={plan}
+              journeys={journeys}
+              journey={journey}
+              events={events}
+              warnings={warnings}
+              deadline={deadline}
+              change={isReal && !isOutdated ? change : null}
+              isPlanning={isPlanning}
+              isOutdated={isOutdated}
+              onPlan={submit}
+              onOpenCheckpoint={(index) => {
+                openCheckpoint(journey.route, index);
+              }}
+              onShowEvent={showEvent}
+            />
+          )}
+        </div>
       </main>
 
-      <div className={styles.map}>
+      {board && (
+        <div className={styles.board} data-panel>
+          <FreightBoard
+            outlook={board}
+            pointed={pointedFreight}
+            onPoint={setPointedFreight}
+            onPlan={submit}
+          />
+        </div>
+      )}
+
+      <div className={styles.map} data-print="hide">
         <MapBoundary>
           <Suspense fallback={null}>
             <TripMap
@@ -167,7 +239,12 @@ export function App() {
               preview={plan ? undefined : preview}
               journeys={journeys}
               selectedId={selectedId}
+              events={events}
+              freight={board?.corridors ?? NO_CORRIDORS}
+              pointedFreight={pointedFreight}
               onOpenCheckpoint={openCheckpoint}
+              onPointFreight={setPointedFreight}
+              onPlanFreight={planFreight}
             />
           </Suspense>
         </MapBoundary>
@@ -175,3 +252,5 @@ export function App() {
     </div>
   );
 }
+
+const NO_CORRIDORS: never[] = [];

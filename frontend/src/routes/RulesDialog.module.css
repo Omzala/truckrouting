@@ -33,6 +33,37 @@
   list-style: disc;
 }
 
+.hazards {
+  display: grid;
+  gap: 5px;
+}
+
+.hazards div {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: 138px 1fr;
+}
+
+.hazards dt {
+  font-weight: 700;
+}
+
+.hazards kbd {
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: var(--sunk);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+/* There is none to press on a phone. */
+@media (pointer: coarse) {
+  .keyboard {
+    display: none;
+  }
+}
+
 .scroll {
   overflow-x: auto;
 }

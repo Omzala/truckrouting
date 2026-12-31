@@ -1,0 +1,58 @@
+.results {
+  display: grid;
+  padding-bottom: 28px;
+  gap: 16px;
+  transition: opacity 0.15s;
+}
+
+.results[data-stale] {
+  opacity: 0.5;
+}
+
+.panel {
+  display: grid;
+  gap: 26px;
+  animation: arrive 0.2s ease-out;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/* Orange is the colour of temporary traffic control: this is not the normal state. */
+.simulated,
+.caution,
+.change {
+  padding: 10px 14px;
+  border-radius: var(--radius-small);
+}
+
+.simulated {
+  background: var(--risk-high);
+  color: var(--on-high);
+}
+
+.caution {
+  background: var(--risk-moderate);
+  color: var(--on-moderate);
+}
+
+.change {
+  background: var(--sunk);
+  font-weight: 600;
+}
+
+.sources {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+@media print {
+  .sources,
+  .change {
+    display: none;
+  }
+}

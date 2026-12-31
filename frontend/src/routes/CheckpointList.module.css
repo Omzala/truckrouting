@@ -85,6 +85,22 @@
   gap: 4px;
 }
 
+.hazard {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  margin: 0 3px;
+  place-items: center;
+  border-radius: 4px;
+  background: var(--caution);
+  color: var(--on-caution);
+  rotate: 45deg;
+}
+
+.hazard svg {
+  rotate: -45deg;
+}
+
 .rest {
   display: flex;
   align-items: center;

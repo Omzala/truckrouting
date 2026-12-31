@@ -1,18 +1,18 @@
 import { ArrowUpDown, LocateFixed } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 
 import { fetchPlaceAt } from '../api/queries';
 import type { Place } from '../api/types';
 import { formatZone } from '../lib/format';
+import { nextQuarterHour, toLocalTime } from '../lib/localTime';
 import { LoadField } from './LoadField';
 import { PlaceInput, type PlaceInputHandle } from './PlaceInput';
 import styles from './TripForm.module.css';
 import {
   checkDraft,
+  HEIGHTS,
   INTERVALS,
   MAX_DAYS_AHEAD,
-  nextDeparture,
-  toLocalTime,
   toRequest,
   type DraftErrors,
   type TripDraft,
@@ -27,6 +27,8 @@ interface Props {
   serverErrors: Record<string, string>;
   isPlanning: boolean;
   submitLabel: string;
+  /** How the planning is going. Stands by the button, which never scrolls out of sight. */
+  status: ReactNode;
 }
 
 export function TripForm({
@@ -36,6 +38,7 @@ export function TripForm({
   serverErrors,
   isPlanning,
   submitLabel,
+  status,
 }: Props) {
   const id = useId();
   const from = useRef<PlaceInputHandle>(null);
@@ -52,6 +55,7 @@ export function TripForm({
           destination: serverErrors.destination,
           departure: serverErrors.departure,
           loadLb: serverErrors.load_lb,
+          heightFt: serverErrors.height_ft,
           ...checkDraft(draft),
         }
       : {};
@@ -61,7 +65,7 @@ export function TripForm({
    * driver's own clock can be hours behind that, which would be a time that has already passed.
    */
   const startingAt = (origin: Place | null): Partial<TripDraft> =>
-    origin && !hasChosenTime ? { origin, departure: nextDeparture(origin.timezone) } : { origin };
+    origin && !hasChosenTime ? { origin, departure: nextQuarterHour(origin.timezone) } : { origin };
 
   /** Someone who types fast gets here before their places are found, so this waits for them. */
   const submit = async () => {
@@ -72,7 +76,9 @@ export function TripForm({
       to.current?.settle(),
     ]);
     setIsFindingPlaces(false);
-    const trip = toRequest({ ...draft, ...startingAt(origin), destination });
+    // A stop was planned for the old answers, and a new storm belongs to the new trip.
+    const fresh = { stop: null, drillDeparture: null };
+    const trip = toRequest({ ...draft, ...startingAt(origin), destination, ...fresh });
     if (trip) onSubmit(trip);
   };
 
@@ -150,7 +156,7 @@ export function TripForm({
             className={styles.now}
             onClick={() => {
               setHasChosenTime(false);
-              onChange({ departure: nextDeparture(originZone) });
+              onChange({ departure: nextQuarterHour(originZone) });
             }}
           >
             Now
@@ -158,6 +164,41 @@ export function TripForm({
         </div>
         <p className={errors.departure ? styles.error : styles.hint} id={`${id}-departure-note`}>
           {errors.departure ?? describeZone(draft)}
+        </p>
+      </div>
+
+      <div className={styles.field}>
+        <label className={styles.label} htmlFor={`${id}-deliver`}>
+          Deliver by <span className={styles.optional}>if you have an appointment</span>
+        </label>
+        <div className={styles.departure}>
+          <input
+            id={`${id}-deliver`}
+            className={styles.input}
+            type="datetime-local"
+            value={draft.deliverBy ?? ''}
+            min={draft.departure}
+            aria-invalid={errors.deliverBy ? true : undefined}
+            aria-describedby={`${id}-deliver-note`}
+            onChange={(event) => {
+              onChange({ deliverBy: event.target.value || null });
+            }}
+          />
+          {draft.deliverBy !== null && (
+            <button
+              type="button"
+              className={styles.now}
+              onClick={() => {
+                onChange({ deliverBy: null });
+              }}
+            >
+              Clear
+            </button>
+          )}
+        </div>
+        <p className={errors.deliverBy ? styles.error : styles.hint} id={`${id}-deliver-note`}>
+          {errors.deliverBy ??
+            `Local time ${draft.destination ? `in ${draft.destination.label}` : 'where you deliver'}`}
         </p>
       </div>
 
@@ -169,24 +210,24 @@ export function TripForm({
         error={errors.loadLb}
       />
 
-      <fieldset className={styles.interval}>
-        <legend className={styles.label}>Check the weather every</legend>
-        <div className={styles.segments}>
-          {INTERVALS.map((miles) => (
-            <label key={miles}>
-              <input
-                type="radio"
-                name={`${id}-interval`}
-                checked={draft.intervalMiles === miles}
-                onChange={() => {
-                  onChange({ intervalMiles: miles });
-                }}
-              />
-              <span>{miles} miles</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <Segments
+        legend="Check the weather every"
+        name={`${id}-interval`}
+        choices={INTERVALS.map((miles) => ({ value: miles, label: `${miles} miles` }))}
+        value={draft.intervalMiles}
+        onChange={(intervalMiles) => {
+          onChange({ intervalMiles });
+        }}
+      />
+      <Segments
+        legend="Trailer height"
+        name={`${id}-height`}
+        choices={HEIGHTS.map(({ feet, label }) => ({ value: feet, label }))}
+        value={draft.heightFt}
+        onChange={(heightFt) => {
+          onChange({ heightFt });
+        }}
+      />
 
       <div className={styles.options}>
         <Option
@@ -195,6 +236,14 @@ export function TripForm({
           checked={draft.restBreaks}
           onChange={(restBreaks) => {
             onChange({ restBreaks });
+          }}
+        />
+        <Option
+          title="Hazardous materials"
+          detail="Keeps you off roads and tunnels that ban placarded loads"
+          checked={draft.hazmat}
+          onChange={(hazmat) => {
+            onChange({ hazmat });
           }}
         />
         <Option
@@ -207,10 +256,48 @@ export function TripForm({
         />
       </div>
 
-      <button type="submit" className={styles.submit} disabled={isPlanning || isFindingPlaces}>
-        {isPlanning || isFindingPlaces ? 'Planning…' : submitLabel}
-      </button>
+      <div className={styles.footer}>
+        {status}
+        <button type="submit" className={styles.submit} disabled={isPlanning || isFindingPlaces}>
+          {isPlanning || isFindingPlaces ? 'Planning…' : submitLabel}
+        </button>
+      </div>
     </form>
+  );
+}
+
+function Segments<T extends number>({
+  legend,
+  name,
+  choices,
+  value,
+  onChange,
+}: {
+  legend: string;
+  name: string;
+  choices: { value: T; label: string }[];
+  value: number;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <fieldset className={styles.interval}>
+      <legend className={styles.label}>{legend}</legend>
+      <div className={styles.segments}>
+        {choices.map((choice) => (
+          <label key={choice.value}>
+            <input
+              type="radio"
+              name={name}
+              checked={choice.value === value}
+              onChange={() => {
+                onChange(choice.value);
+              }}
+            />
+            <span>{choice.label}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

@@ -1,11 +1,11 @@
 .timeline {
   display: grid;
   padding: 12px 18px 10px 14px;
-  border-radius: 14px;
+  border-radius: var(--radius-panel);
   background: var(--paper);
   box-shadow: var(--shadow);
   gap: 6px 14px;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto 1fr auto;
 }
 
 .play {
@@ -27,6 +27,42 @@
 
 .play svg {
   fill: currentcolor;
+}
+
+.tools {
+  display: flex;
+  gap: 5px;
+}
+
+.tools button {
+  display: flex;
+  height: 34px;
+  align-items: center;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.tools button:hover,
+.tools button[aria-expanded='true'],
+.tools .ride {
+  background: var(--sunk);
+  color: var(--ink);
+}
+
+.tools .ride:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.chart {
+  grid-column: 1 / -1;
 }
 
 .readout {
@@ -76,6 +112,7 @@
 }
 
 .track {
+  grid-column: 2 / -1;
   /* The slider's handle stays inside the track, so the lane has to start half a handle in. */
   --half-handle: 11px;
 
@@ -84,10 +121,31 @@
 }
 
 .lane,
+.sky,
 .ticks {
   position: absolute;
   right: var(--half-handle);
   left: var(--half-handle);
+}
+
+/* The nights, behind both the track and its hours. */
+.sky {
+  top: -2px;
+  bottom: -1px;
+}
+
+.sky span {
+  position: absolute;
+  height: 100%;
+  border-radius: 6px;
+  background: var(--night);
+}
+
+.sky svg {
+  position: absolute;
+  bottom: 3px;
+  color: var(--ink-soft);
+  translate: -50%;
 }
 
 .lane {
@@ -197,8 +255,14 @@
     height: 44px;
   }
 
-  .reading {
+  .reading,
+  .tools .ride span {
     display: none;
+  }
+
+  .tools .ride {
+    height: 44px;
+    padding: 0 13px;
   }
 
   .ticks span:nth-child(even) {

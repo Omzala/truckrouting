@@ -1,6 +1,7 @@
 import type { Place } from '../api/types';
 import styles from './Examples.module.css';
-import { emptyDraft, nextDeparture, type TripRequest } from './tripRequest';
+import { nextQuarterHour } from '../lib/localTime';
+import { emptyDraft, type TripRequest } from './tripRequest';
 
 // The spots that place search gives for these towns, so that typing an example plans the same trip.
 const CHICAGO = place('Chicago, IL', 41.85, -87.65, 'America/Chicago');
@@ -19,8 +20,7 @@ const EXAMPLES: { from: Place; to: Place; loadLb: number }[] = [
 /** Trips that can be planned with one click. */
 export function Examples({ onPick }: { onPick: (trip: TripRequest) => void }) {
   return (
-    <section className={styles.examples}>
-      <h2>Or start from an example</h2>
+    <section className={styles.examples} aria-label="Examples">
       {EXAMPLES.map(({ from, to, loadLb }) => (
         <button
           key={from.label}
@@ -31,19 +31,18 @@ export function Examples({ onPick }: { onPick: (trip: TripRequest) => void }) {
               origin: from,
               destination: to,
               loadLb,
-              departure: nextDeparture(from.timezone),
+              departure: nextQuarterHour(from.timezone),
             });
           }}
         >
-          <strong>
-            {from.label} to {to.label}
-          </strong>
-          <span>{loadLb.toLocaleString('en-US')} lb</span>
+          {townOf(from)} to {townOf(to)}
         </button>
       ))}
     </section>
   );
 }
+
+const townOf = ({ label }: Place) => label.split(',')[0];
 
 function place(label: string, lat: number, lon: number, timezone: string): Place {
   return { label, detail: '', lat, lon, timezone };

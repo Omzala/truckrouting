@@ -1,6 +1,6 @@
 .card {
   display: grid;
-  width: 272px;
+  width: 340px;
   padding: 13px 14px;
   gap: 8px;
   color: var(--ink);
@@ -29,6 +29,12 @@
   font-weight: 600;
 }
 
+.weather {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .card table {
   width: 100%;
   border-collapse: collapse;
@@ -38,18 +44,40 @@
 .card th,
 .card td {
   padding: 4px 0;
-  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
   font-weight: 400;
   text-align: left;
 }
 
+.card tr:last-child > * {
+  border: 0;
+}
+
 .card th {
-  width: 48px;
+  width: 44px;
   color: var(--ink-soft);
 }
 
 .card small {
+  display: block;
   color: var(--ink-soft);
+}
+
+/* On the yellow of a warning sign. */
+.advisories {
+  display: grid;
+  gap: 5px;
+}
+
+.advisories li {
+  display: flex;
+  align-items: center;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: var(--caution);
+  color: var(--on-caution);
+  font-weight: 700;
+  gap: 7px;
 }
 
 .card td:last-child {

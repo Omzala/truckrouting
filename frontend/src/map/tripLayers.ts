@@ -17,6 +17,7 @@ import type { RiskColors } from '../lib/risk';
 import type { Theme } from '../state/view';
 import { FIRST_LABEL_LAYER } from './basemap';
 import { REST_SIGN, SIGN, type Callout, type Side } from './callouts';
+import { addSignImages } from './signImages';
 
 export const CHECKPOINT_LAYER = 'checkpoint';
 export const ROUTE_HIT_LAYER = 'route-hit';
@@ -27,6 +28,8 @@ const SOURCES = [
   'trip-stretches',
   'trip-checkpoints',
   'trip-rests',
+  'trip-parking',
+  'trip-cautions',
   'trip-room',
 ] as const;
 type SourceId = (typeof SOURCES)[number];
@@ -68,10 +71,7 @@ export function hang({ side, post }: Callout): Hanging {
 
 export function addTripLayers(map: MapLibreMap, theme: Theme, colors: RiskColors): void {
   for (const id of SOURCES) map.addSource(id, { type: 'geojson', data: EMPTY });
-  if (!map.hasImage('rest-area')) {
-    const sign = drawRestSign();
-    if (sign) map.addImage('rest-area', sign, { pixelRatio: 2 });
-  }
+  addSignImages(map);
   for (const [name, [width, height]] of Object.entries(ROOM)) {
     if (map.hasImage(name)) continue;
     map.addImage(name, { width, height, data: new Uint8Array(width * height * 4) });
@@ -79,7 +79,15 @@ export function addTripLayers(map: MapLibreMap, theme: Theme, colors: RiskColors
   for (const layer of tripLayers(theme, colors)) map.addLayer(layer, FIRST_LABEL_LAYER);
   // The map gives room to its top layer first. Arrival times win from town names, and give way to
   // everything that would cover them.
-  for (const layer of [etaLayer(theme), REST_LAYER, ROOM_LAYER]) map.addLayer(layer);
+  for (const layer of [
+    etaLayer(theme),
+    parkingLayer(theme),
+    CAUTION_LAYER,
+    REST_LAYER,
+    ROOM_LAYER,
+  ]) {
+    map.addLayer(layer);
+  }
 }
 
 export function setPreviewData(map: MapLibreMap, lines: LonLat[][]): void {
@@ -99,6 +107,8 @@ export function setTripData(map: MapLibreMap, journeys: Journey[]): void {
   setData(map, 'trip-stretches', journeys.flatMap(stretchesOf));
   setData(map, 'trip-checkpoints', journeys.flatMap(checkpointsOf));
   setData(map, 'trip-rests', journeys.flatMap(restsOf));
+  setData(map, 'trip-parking', journeys.flatMap(parkingOf));
+  setData(map, 'trip-cautions', journeys.flatMap(cautionsOf));
 }
 
 /** Keeps labels clear of the signs, and of the truck and the pin at the two ends of the trip. */
@@ -125,7 +135,15 @@ export function setSelectedRoute(map: MapLibreMap, routeId: string): void {
   const selected: FilterSpecification = ['==', ROUTE, routeId];
   const others: FilterSpecification = ['!=', ROUTE, routeId];
   for (const id of ['other-casing', 'other-risk', 'other-checkpoint']) map.setFilter(id, others);
-  for (const id of ['route-casing', 'route-risk', CHECKPOINT_LAYER, 'checkpoint-eta', 'rest']) {
+  for (const id of [
+    'route-casing',
+    'route-risk',
+    CHECKPOINT_LAYER,
+    'checkpoint-eta',
+    'rest',
+    'parking',
+    'caution',
+  ]) {
     map.setFilter(id, selected);
   }
 }
@@ -249,6 +267,39 @@ const REST_LAYER: LayerSpecification = {
     'icon-allow-overlap': true,
   },
 };
+
+/** Where the road calls for care that its colour does not show. Stands beside the road. */
+const CAUTION_LAYER: LayerSpecification = {
+  id: 'caution',
+  type: 'symbol',
+  source: 'trip-cautions',
+  filter: ['==', ROUTE, ''],
+  layout: { 'icon-image': 'caution', 'icon-offset': [0, 24], 'icon-allow-overlap': true },
+};
+
+function parkingLayer(theme: Theme): LayerSpecification {
+  return {
+    id: 'parking',
+    type: 'symbol',
+    source: 'trip-parking',
+    minzoom: 5.5,
+    filter: ['==', ROUTE, ''],
+    layout: {
+      'icon-image': 'parking',
+      'text-field': ['step', ['zoom'], '', 8, ['get', 'name']],
+      'text-font': ['Noto Sans Regular'],
+      'text-size': 12,
+      'text-anchor': 'left',
+      'text-offset': [1.1, 0],
+      'text-optional': true,
+    },
+    paint: {
+      'text-color': TEXT[theme],
+      'text-halo-color': RING[theme],
+      'text-halo-width': 1.6,
+    },
+  };
+}
 
 const ROOM_LAYER: LayerSpecification = {
   id: 'room',
@@ -377,32 +428,31 @@ const restsOf = ({ route, points }: Journey): Feature[] =>
       geometry: { type: 'Point', coordinates: points[vertex] ?? [0, 0] },
     }));
 
+const parkingOf = ({ route }: Journey): Feature[] =>
+  route.rests.flatMap(({ parking }) =>
+    parking.map(({ name, lat, lon }) => ({
+      type: 'Feature',
+      properties: { route: route.id, name },
+      geometry: { type: 'Point', coordinates: [lon, lat] },
+    })),
+  );
+
+/** One sign where each stretch with a hazard begins, as there would be along the road. */
+const cautionsOf = ({ route, points }: Journey): Feature[] =>
+  route.checkpoints
+    .filter(
+      ({ advisories, mile }, i) =>
+        advisories.length > 0 &&
+        !route.checkpoints[i - 1]?.advisories.length &&
+        // Close to an end, the sign would stand on its pin. The list still has it.
+        Math.min(mile, route.miles - mile) > route.miles * 0.04,
+    )
+    .map(({ vertex }) => ({
+      type: 'Feature',
+      properties: { route: route.id },
+      geometry: { type: 'Point', coordinates: points[vertex] ?? [0, 0] },
+    }));
+
 /** Which labels get room first: departure and arrival, then the most dangerous checkpoints. */
 const rankOf = ({ risk }: Checkpoint, isEnd: boolean) =>
   isEnd ? -1 : ['no_travel', 'severe', 'high', 'moderate', 'low'].indexOf(risk.level);
-
-/** A blue highway service sign with a bed on it. */
-function drawRestSign(): ImageData | null {
-  const size = 48;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const context = canvas.getContext('2d');
-  if (!context) return null;
-  context.fillStyle = '#ffffff';
-  context.beginPath();
-  context.roundRect(0, 0, size, size, 11);
-  context.fill();
-  context.fillStyle = '#1d4f91';
-  context.beginPath();
-  context.roundRect(3, 3, size - 6, size - 6, 8);
-  context.fill();
-  context.translate(9, 9);
-  context.scale(1.25, 1.25);
-  context.strokeStyle = '#ffffff';
-  context.lineWidth = 2.4;
-  context.lineCap = 'round';
-  context.lineJoin = 'round';
-  context.stroke(new Path2D('M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9'));
-  return context.getImageData(0, 0, size, size);
-}

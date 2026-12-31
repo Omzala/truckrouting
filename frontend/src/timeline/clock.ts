@@ -10,13 +10,14 @@ import { useSyncExternalStore } from 'react';
 
 export const LAST_HOUR = 48;
 
-/** Playing the full 48 hours takes 24 seconds. */
-const HOURS_PER_SECOND = 2;
+/** Hours that pass in a second. The full 48 take 24 seconds. */
+const NORMAL_SPEED = 2;
 
 type Listener = (hour: number) => void;
 
 let hour = 0;
 let frame = 0;
+let speed = NORMAL_SPEED;
 const listeners = new Set<Listener>();
 const playListeners = new Set<() => void>();
 
@@ -42,14 +43,16 @@ export const clock = {
     });
   },
 
-  play() {
+  /** Plays from the hour it is, to `until`. A ride along goes slower than the overview. */
+  play(hoursPerSecond = NORMAL_SPEED, until = LAST_HOUR) {
+    speed = hoursPerSecond;
     if (frame) return;
-    if (hour >= LAST_HOUR) clock.set(0);
+    if (hour >= until) clock.set(0);
     let last = performance.now();
     const step = (now: number) => {
-      clock.set(hour + ((now - last) / 1000) * HOURS_PER_SECOND);
+      clock.set(Math.min(until, hour + ((now - last) / 1000) * speed));
       last = now;
-      if (hour < LAST_HOUR) frame = requestAnimationFrame(step);
+      if (hour < until) frame = requestAnimationFrame(step);
       else clock.pause();
     };
     frame = requestAnimationFrame(step);

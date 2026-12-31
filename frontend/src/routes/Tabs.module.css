@@ -1,0 +1,49 @@
+.tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.tabs button {
+  display: flex;
+  flex: 1;
+  height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 6px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--ink-soft);
+  font-weight: 600;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.tabs button:hover {
+  color: var(--ink);
+}
+
+.tabs button[aria-selected='true'] {
+  border-bottom-color: var(--sign);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.tabs button:focus-visible {
+  outline-offset: -3px;
+}
+
+/* A small yellow diamond, like the signs that it counts. */
+.count {
+  display: grid;
+  min-width: 21px;
+  height: 21px;
+  padding: 0 5px;
+  place-items: center;
+  border-radius: 6px;
+  background: var(--caution);
+  color: var(--on-caution);
+  font-size: 0.8125rem;
+  font-weight: 800;
+  line-height: 1;
+}

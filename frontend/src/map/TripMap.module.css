@@ -5,30 +5,18 @@
 }
 
 .legend {
-  top: 14px;
-  right: 14px;
+  top: var(--gap);
+  right: var(--gap);
 }
 
+/* Beside the trip, which floats on the left. */
 .timeline {
-  right: 14px;
-  bottom: 14px;
-  left: 14px;
-  max-width: 1080px;
-  margin: 0 auto;
+  right: var(--gap);
+  bottom: var(--gap);
+  left: calc(var(--panel) + 2 * var(--gap));
 }
 
-/* The map data's licence requires its credits to be visible, so lift them above the timeline. */
-.hasTimeline :global(.maplibregl-ctrl-bottom-right) {
-  bottom: 112px;
-}
-
-@media (max-width: 1180px) {
-  .hasTimeline :global(.maplibregl-ctrl-bottom-right) {
-    bottom: 134px;
-  }
-}
-
-@media (max-width: 560px) {
+@media (max-width: 820px) {
   .legend {
     top: 8px;
     right: 8px;

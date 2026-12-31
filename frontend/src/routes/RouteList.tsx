@@ -1,28 +1,38 @@
+import type { ReactNode } from 'react';
+
 import type { Route, TripPlan } from '../api/types';
+import { describeSlack, type Deadline } from '../lib/deadline';
 import { formatDayClock, formatDuration, formatMiles, formatZone } from '../lib/format';
+import type { Journey } from '../lib/journey';
 import { RISK_LABELS } from '../lib/risk';
 import type { TripRequest } from '../trip/tripRequest';
-import { describeHazards, explainChoice } from './explain';
+import { describeHazards, explainChoice, explainDeadline } from './explain';
 import { HighwayShields } from './HighwayShields';
-import { RiskStrip } from './RiskStrip';
+import { TimeRibbon } from './TimeRibbon';
 import styles from './RouteList.module.css';
 
 interface Props {
   trip: TripRequest;
   plan: TripPlan;
+  journeys: Journey[];
+  deadline: Deadline | null;
   selectedId: string;
   onSelect: (routeId: string) => void;
+  /** Shown right under the recommendation, as another way to do it. */
+  aside: ReactNode;
 }
 
 /** The recommended route on a guide sign, with the alternatives under it. */
-export function RouteList({ trip, plan, selectedId, onSelect }: Props) {
+export function RouteList({ trip, plan, journeys, deadline, selectedId, onSelect, aside }: Props) {
   const { route_id, is_safe } = plan.recommendation;
-  const best = plan.routes.find(({ id }) => id === route_id);
-  const others = plan.routes.filter(({ id }) => id !== route_id);
-  const fastest = Math.min(...plan.routes.map(({ travel_seconds }) => travel_seconds));
+  const best = journeys.find(({ route }) => route.id === route_id);
+  const others = journeys.filter(({ route }) => route.id !== route_id);
+  const times = plan.routes.map(({ travel_seconds }) => travel_seconds);
   if (!best) return null;
 
-  const shared = { plan, fastest, onSelect };
+  const shared = { plan, deadline, fastest: Math.min(...times) };
+  const span = Math.max(...times);
+  const late = deadline && explainDeadline(plan, deadline);
   return (
     <section aria-label="Routes" className={styles.list}>
       <div className={styles.post} data-safe={is_safe}>
@@ -30,60 +40,74 @@ export function RouteList({ trip, plan, selectedId, onSelect }: Props) {
         <button
           type="button"
           className={styles.sign}
-          aria-pressed={selectedId === best.id}
+          aria-pressed={selectedId === best.route.id}
           onClick={() => {
-            onSelect(best.id);
+            onSelect(best.route.id);
           }}
         >
           <span className={styles.signTop}>
-            <span className={styles.letter}>{best.id}</span>
-            <HighwayShields highways={best.highways} />
+            <span className={styles.letter}>{best.route.id}</span>
+            <HighwayShields highways={best.route.highways} />
           </span>
           <span className={styles.destination}>
             <span>{trip.destination.label}</span>
-            <span>{formatMiles(best.miles)}</span>
+            <span>{formatMiles(best.route.miles)}</span>
           </span>
-          <RouteTimes route={best} {...shared} />
+          <RouteTimes route={best.route} {...shared} />
           <span className={styles.stripFrame}>
-            <RiskStrip route={best} />
+            <TimeRibbon journey={best} span={span} />
           </span>
           <span className={styles.why}>
             {is_safe
               ? explainChoice(plan)
-              : `Every route crosses No travel weather. This one has the least: ${describeHazards(best) ?? ''}.`}
+              : `Every route crosses No travel weather. This one has the least: ${describeHazards(best.route) ?? ''}.`}
           </span>
+          {late && <span className={styles.late}>{late}</span>}
         </button>
       </div>
 
-      {others.map((route) => (
-        <button
-          key={route.id}
-          type="button"
-          className={styles.route}
-          aria-pressed={selectedId === route.id}
-          onClick={() => {
-            onSelect(route.id);
-          }}
-        >
-          <span className={styles.routeTop}>
-            <span className={styles.letter}>{route.id}</span>
-            <HighwayShields highways={route.highways} />
-            <span className={styles.miles}>{formatMiles(route.miles)}</span>
-          </span>
-          <RouteTimes route={route} {...shared} />
-          <RiskStrip route={route} />
-          <span className={styles.hazards}>
-            {describeHazards(route) ?? `${RISK_LABELS[route.worst]} risk at worst`}
-          </span>
-        </button>
-      ))}
+      {aside}
+
+      {others.map((journey) => {
+        const { route } = journey;
+        return (
+          <button
+            key={route.id}
+            type="button"
+            className={styles.route}
+            aria-pressed={selectedId === route.id}
+            onClick={() => {
+              onSelect(route.id);
+            }}
+          >
+            <span className={styles.routeTop}>
+              <span className={styles.letter}>{route.id}</span>
+              <HighwayShields highways={route.highways} />
+              <span className={styles.miles}>{formatMiles(route.miles)}</span>
+            </span>
+            <TimeRibbon journey={journey} span={span} />
+            <RouteTimes route={route} {...shared} />
+            <span className={styles.hazards} data-level={route.worst}>
+              {describeHazards(route) ?? `${RISK_LABELS[route.worst]} risk at worst`}
+            </span>
+          </button>
+        );
+      })}
     </section>
   );
 }
 
-function RouteTimes({ route, plan, fastest }: { route: Route; plan: TripPlan; fastest: number }) {
+interface TimesProps {
+  route: Route;
+  plan: TripPlan;
+  deadline: Deadline | null;
+  fastest: number;
+}
+
+function RouteTimes({ route, plan, deadline, fastest }: TimesProps) {
   const zone = plan.destination_timezone;
   const extra = route.travel_seconds - fastest;
+  const slack = deadline?.slack(route.arrival);
   return (
     <span className={styles.times}>
       <strong>{formatDuration(route.travel_seconds)}</strong>
@@ -92,8 +116,9 @@ function RouteTimes({ route, plan, fastest }: { route: Route; plan: TripPlan; fa
       </span>
       <small>
         {[
+          slack !== undefined && describeSlack(slack),
           extra >= 60 ? `${formatDuration(extra)} longer than the fastest` : 'Fastest',
-          route.rest_seconds > 0 && `includes ${formatDuration(route.rest_seconds)} of rest`,
+          route.rest_seconds > 0 && `with ${formatDuration(route.rest_seconds)} of rest`,
         ]
           .filter(Boolean)
           .join(', ')}

@@ -1,6 +1,7 @@
 /** What the driver asks for, how it is checked, and how it travels in a shared link. */
 
 import type { Place } from '../api/types';
+import { isLocalTime, nextQuarterHour } from '../lib/localTime';
 
 export const INTERVALS = [10, 25, 50] as const;
 export type Interval = (typeof INTERVALS)[number];
@@ -9,15 +10,41 @@ export const CLOSEST_INTERVAL = INTERVALS[0];
 export const MAX_LOAD_LB = 80_000;
 export const MAX_DAYS_AHEAD = 7;
 
+/** Trailer heights in use, in feet. Most are 13 ft 6 in, and some western states allow 14 ft. */
+export const HEIGHTS = [
+  { feet: 12.5, label: '12′ 6″' },
+  { feet: 13, label: '13′ 0″' },
+  { feet: 13.5, label: '13′ 6″' },
+  { feet: 14, label: '14′ 0″' },
+] as const;
+const STANDARD_HEIGHT = 13.5;
+
+/** A stop on one of the routes, to let bad weather pass. */
+export interface TripStop {
+  routeId: string;
+  mile: number;
+  hours: number;
+}
+
 export interface TripRequest {
   origin: Place;
   destination: Place;
   /** "2026-12-30T08:00", on the clock at the origin. */
   departure: string;
+  /** When the load is due, on the clock at the destination. Null if there is no appointment. */
+  deliverBy: string | null;
   loadLb: number;
+  heightFt: number;
+  hazmat: boolean;
   intervalMiles: Interval;
   restBreaks: boolean;
   stormDrill: boolean;
+  /**
+   * The departure that the simulated storm was first placed for. It stays there when the trip is
+   * planned again for later, or the storm would follow the truck and could never be avoided.
+   */
+  drillDeparture: string | null;
+  stop: TripStop | null;
 }
 
 /** The form while it is being filled in. */
@@ -32,11 +59,16 @@ export function emptyDraft(): TripDraft {
   return {
     origin: null,
     destination: null,
-    departure: nextDeparture(),
+    departure: nextQuarterHour(),
+    deliverBy: null,
     loadLb: 42_000,
+    heightFt: STANDARD_HEIGHT,
+    hazmat: false,
     intervalMiles: 25,
     restBreaks: true,
     stormDrill: false,
+    drillDeparture: null,
+    stop: null,
   };
 }
 
@@ -45,6 +77,9 @@ export function checkDraft(draft: TripDraft): DraftErrors {
   if (!draft.origin) errors.origin = 'Pick a starting place from the list.';
   if (!draft.destination) errors.destination = 'Pick a destination from the list.';
   if (!isLocalTime(draft.departure)) errors.departure = 'Choose a date and time.';
+  if (draft.deliverBy !== null && !isLocalTime(draft.deliverBy)) {
+    errors.deliverBy = 'Choose a date and time, or clear this.';
+  }
   if (!Number.isInteger(draft.loadLb) || draft.loadLb < 1 || draft.loadLb > MAX_LOAD_LB) {
     errors.loadLb = `Enter a weight from 1 to ${MAX_LOAD_LB.toLocaleString('en-US')} lb.`;
   }
@@ -57,22 +92,17 @@ export function toRequest(draft: TripDraft): TripRequest | null {
   return { ...draft, origin, destination };
 }
 
-/** The next quarter hour, on the clock at `timeZone` (by default the driver's own). */
-export function nextDeparture(timeZone?: string, now = new Date()): string {
-  const quarter = 15 * 60_000;
-  return toLocalTime(new Date(Math.ceil(now.getTime() / quarter) * quarter), timeZone);
+/** The same trip at another time. A stop was planned for the weather at the old one. */
+export function leavingAt(trip: TripRequest, departure: string): TripRequest {
+  return { ...trip, departure, stop: null, drillDeparture: drillOf(trip) };
 }
 
-/** A moment as wall-clock time, in the format of a date and time field. */
-export function toLocalTime(moment: Date, timeZone?: string): string {
-  // Swedish dates happen to be ISO dates: "2026-12-30 08:00".
-  const text = moment.toLocaleString('sv-SE', {
-    ...(timeZone ? { timeZone } : {}),
-    dateStyle: 'short',
-    timeStyle: 'short',
-  });
-  return text.replace(' ', 'T');
+export function stoppingAt(trip: TripRequest, stop: TripStop | null): TripRequest {
+  return { ...trip, stop, drillDeparture: drillOf(trip) };
 }
+
+const drillOf = (trip: TripRequest) =>
+  trip.stormDrill ? (trip.drillDeparture ?? trip.departure) : null;
 
 /**
  * Trips are shared in the part of the address after "#". Browsers never send that part to a
@@ -86,8 +116,12 @@ export function toShareHash(trip: TripRequest): string {
     load: String(trip.loadLb),
     every: String(trip.intervalMiles),
   });
+  if (trip.deliverBy) params.set('by', trip.deliverBy);
+  if (trip.heightFt !== STANDARD_HEIGHT) params.set('height', String(trip.heightFt));
+  if (trip.hazmat) params.set('hazmat', 'yes');
   if (!trip.restBreaks) params.set('rest', 'no');
-  if (trip.stormDrill) params.set('storm', 'yes');
+  if (trip.stormDrill) params.set('storm', trip.drillDeparture ?? 'yes');
+  if (trip.stop) params.set('stop', Object.values(trip.stop).join('~'));
   return `#${params.toString()}`;
 }
 
@@ -95,16 +129,25 @@ export function toShareHash(trip: TripRequest): string {
 export function fromShareHash(hash: string): TripRequest | null {
   const params = new URLSearchParams(hash.replace(/^#/, ''));
   const interval = INTERVALS.find((miles) => String(miles) === params.get('every'));
+  const height = HEIGHTS.find(({ feet }) => String(feet) === params.get('height'));
+  const storm = params.get('storm');
   return toRequest({
     origin: unpackPlace(params.get('from')),
     destination: unpackPlace(params.get('to')),
     departure: params.get('depart') ?? '',
+    deliverBy: timeOrNull(params.get('by')),
     loadLb: Number(params.get('load')),
+    heightFt: height?.feet ?? STANDARD_HEIGHT,
+    hazmat: params.get('hazmat') === 'yes',
     intervalMiles: interval ?? 25,
     restBreaks: params.get('rest') !== 'no',
-    stormDrill: params.get('storm') === 'yes',
+    stormDrill: storm === 'yes' || timeOrNull(storm) !== null,
+    drillDeparture: timeOrNull(storm),
+    stop: unpackStop(params.get('stop')),
   });
 }
+
+const timeOrNull = (text: string | null) => (text !== null && isLocalTime(text) ? text : null);
 
 const packPlace = (place: Place) =>
   [place.lat, place.lon, place.timezone, place.label].map(String).join('~');
@@ -123,6 +166,13 @@ function unpackPlace(packed: string | null): Place | null {
   return isComplete && isTimeZone(place.timezone) ? place : null;
 }
 
+function unpackStop(packed: string | null): TripStop | null {
+  const [routeId = '', mile, hours] = packed?.split('~') ?? [];
+  const stop = { routeId, mile: Number(mile), hours: Number(hours) };
+  const isValid = /^[ABC]$/.test(routeId) && stop.mile >= 1 && stop.hours >= 1 && stop.hours <= 12;
+  return isValid ? stop : null;
+}
+
 function isTimeZone(name: string): boolean {
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: name });
@@ -130,8 +180,4 @@ function isTimeZone(name: string): boolean {
   } catch {
     return false;
   }
-}
-
-function isLocalTime(text: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(text) && !Number.isNaN(Date.parse(text));
 }

@@ -59,6 +59,7 @@ function renderForm() {
         serverErrors={{}}
         isPlanning={false}
         submitLabel="Plan trip"
+        status={null}
       />
     );
   }

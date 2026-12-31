@@ -1,37 +1,20 @@
 .examples {
-  display: grid;
-}
-
-.examples h2 {
-  margin-bottom: 4px;
-  color: var(--ink-soft);
-  font-size: 0.9375rem;
-  font-weight: 600;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .examples button {
-  display: flex;
-  min-height: 44px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0 6px;
+  height: 34px;
+  padding: 0 12px;
   border: 0;
-  border-top: 1px solid var(--line);
-  background: none;
-  text-align: left;
-}
-
-.examples button:hover {
+  border-radius: 17px;
   background: var(--sunk);
-}
-
-.examples strong {
+  font-size: 0.9375rem;
   font-weight: 600;
 }
 
-.examples span {
-  flex: none;
-  color: var(--ink-soft);
-  font-size: 0.9375rem;
+.examples button:hover {
+  background: var(--ink);
+  color: var(--paper);
 }

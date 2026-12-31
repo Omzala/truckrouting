@@ -1,8 +1,9 @@
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import type { Route, Score, TripPlan } from '../api/types';
 import { sampleRoute } from '../test/sampleRoute';
-import { describeHazards, explainChoice } from './explain';
+import { readDeadline } from '../lib/deadline';
+import { describeHazards, explainChoice, explainDeadline } from './explain';
 
 function route(id: string, score: Partial<Score>, hours: number): Route {
   return sampleRoute({
@@ -60,4 +61,34 @@ test('lists the dangerous miles, worst first', () => {
     '30 miles No travel, 1 mile High',
   );
   expect(describeHazards(route('A', {}, 5))).toBeNull();
+});
+
+describe('when there is an appointment at noon in Chicago', () => {
+  const noon = readDeadline('2026-12-30T12:00', 'America/Chicago');
+  if (!noon) throw new Error('no deadline');
+  const arriving = (id: string, clock: string, score: Partial<Score> = {}) => ({
+    ...route(id, score, 5),
+    arrival: `2026-12-30T${clock}:00Z`,
+  });
+  const explain = (best: Route, other: Route) =>
+    explainDeadline(plan(best, other, 'severe_miles'), noon);
+
+  test('says nothing if the best route makes it', () => {
+    expect(explain(arriving('B', '17:59'), arriving('A', '12:00'))).toBeNull();
+  });
+
+  test('names a route that is on time, and what it costs', () => {
+    expect(explain(arriving('B', '18:35'), arriving('A', '17:00', { severe_miles: 50 }))).toBe(
+      'This gets there 35 m late. Route A is on time, but has 50 miles Severe.',
+    );
+    expect(explain(arriving('B', '18:35'), arriving('A', '17:00'))).toBe(
+      'This gets there 35 m late. Route A is on time, with nothing above Moderate.',
+    );
+  });
+
+  test('says so if none is', () => {
+    expect(explain(arriving('B', '18:35'), arriving('A', '19:00'))).toBe(
+      'This gets there 35 m late, and no other route is on time.',
+    );
+  });
 });
