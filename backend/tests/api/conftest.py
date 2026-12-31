@@ -20,6 +20,9 @@ SIOUX_FALLS = Coordinate(43.55, -96.73)
 def fresh_services():
     container.trip_planner.cache_clear()
     container.place_search.cache_clear()
+    container.freight_watch.cache_clear()
+    container._forecasts.cache_clear()
+    container.official_warnings.cache_clear()
 
 
 class SecureClient(Client):

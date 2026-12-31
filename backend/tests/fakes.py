@@ -122,17 +122,24 @@ def open_meteo_place(
         return [value] * hours
 
     return {
-        "hourly_units": {"rain": "inch", "showers": "inch", "snowfall": unit},
+        "elevation": 300.0,
+        "hourly_units": {
+            "rain": "inch", "showers": "inch", "snowfall": unit, "visibility": "ft",
+        },
         "hourly": {
             "time": [f"{start + timedelta(hours=h):%Y-%m-%dT%H:%M}" for h in range(hours)],
             "wind_speed_10m": column(wind),
             "wind_gusts_10m": column(wind * 1.5),
+            "wind_direction_10m": column(270),
             "rain": column(rain),
             "showers": column(showers),
             "snowfall": column(snowfall),
             "temperature_2m": column(31),
+            "visibility": column(52_800),
+            "cloud_cover": column(80),
+            "weather_code": column(3),
         },
-    }
+    }  # fmt: skip
 
 
 def met_norway_entry(
@@ -149,3 +156,28 @@ def met_norway_entry(
 
 def sent_json(request: httpx.Request) -> Any:
     return json.loads(request.content)
+
+
+def nws_answer(*alerts: dict[str, Any]) -> dict[str, Any]:
+    return {"type": "FeatureCollection", "features": [{"properties": alert} for alert in alerts]}
+
+
+def nws_alert(
+    event: str = "Winter Storm Warning",
+    *,
+    onset: datetime,
+    ends: datetime | None,
+    severity: str = "Severe",
+    message: str = "Alert",
+) -> dict[str, Any]:
+    """The parts of an alert that are used, out of about thirty."""
+    return {
+        "event": event,
+        "severity": severity,
+        "messageType": message,
+        "effective": (onset - timedelta(hours=6)).isoformat(),
+        "onset": onset.isoformat(),
+        "expires": (onset + timedelta(hours=2)).isoformat(),
+        "ends": ends and ends.isoformat(),
+        "senderName": "NWS Hastings NE",
+    }

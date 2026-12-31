@@ -10,4 +10,6 @@ urlpatterns = [
     path("routes/", views.RoutesView.as_view()),
     path("trips/", views.TripView.as_view()),
     path("corridor/", views.CorridorView.as_view()),
+    path("freight/", views.FreightView.as_view()),
+    path("warnings/", views.WarningsView.as_view()),
 ]

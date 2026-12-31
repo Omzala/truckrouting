@@ -4,9 +4,10 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from planner.domain.freight import freight_corridors
 from planner.domain.geo import decode_polyline
 from tests import fakes
-from tests.api.conftest import CHICAGO, DENVER, OMAHA
+from tests.api.conftest import CHICAGO, DENVER, KANSAS_CITY, OMAHA, SIOUX_FALLS
 
 TRIPS = "/api/v1/trips/"
 CORRIDOR = "/api/v1/corridor/"
@@ -164,11 +165,24 @@ def test_storm_drill_is_labelled_and_reaches_the_heatmap(api, trip, three_routes
         ({"departure": "tomorrow"}, "departure"),
         ({"departure": None}, "departure"),
         ({"departure": "2020-01-01T08:00"}, "departure"),
+        ({"departure": "9999-12-31T23:59"}, "departure"),
+        ({"departure": "0001-01-01T00:00"}, "departure"),
         ({"departure": f"{datetime.now(UTC) + timedelta(days=9):%Y-%m-%dT%H:%M}"}, "departure"),
         ({"origin": {"lat": 51.5, "lon": -0.12}}, "origin"),  # London
         ({"origin": {"lat": "nan", "lon": -90}}, "origin"),
         ({"origin": {"lat": "inf", "lon": -90}}, "origin"),
         ({"destination": {"lat": 41.88, "lon": -87.63}}, "destination"),  # same as origin
+        ({"height_ft": 7.9}, "height_ft"),
+        ({"height_ft": 15.1}, "height_ft"),
+        ({"height_ft": "nan"}, "height_ft"),
+        ({"hazmat": "maybe"}, "hazmat"),
+        ({"stop": {"route_id": "D", "mile": 100, "hours": 10}}, "stop"),
+        ({"stop": {"route_id": "A", "mile": 0, "hours": 10}}, "stop"),
+        ({"stop": {"route_id": "A", "mile": 100, "hours": 7}}, "stop"),
+        ({"stop": {"route_id": "A", "mile": 100}}, "stop"),
+        ({"stop": "Omaha"}, "stop"),
+        ({"drill_departure": "2020-01-01T08:00"}, "drill_departure"),
+        ({"drill_departure": "9999-12-31T23:59"}, "drill_departure"),
         ({"api_key": "x"}, "api_key"),  # unknown fields are refused, not ignored
     ],
 )
@@ -194,3 +208,116 @@ def test_missing_weather_is_an_error_not_a_safe_route(api, trip, upstream, three
     response = post(api, trip)
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "service_unavailable"
+
+
+@pytest.fixture
+def real_interstate(upstream):
+    """The fast route follows I-80 through Iowa as it is, with the truck stops beside it."""
+    midwest = next(c for c in freight_corridors() if c.area == "Midwest")
+    fast = [*reversed(midwest.outline.points), *fakes.road(OMAHA, DENVER)]
+    calm = fakes.road(CHICAGO, KANSAS_CITY, DENVER)
+    upstream.post("https://valhalla.test/route").respond(
+        json=fakes.valhalla_answer(
+            fakes.valhalla_trip(fast, 60, "I 80 West"),
+            fakes.valhalla_trip(calm, 50, "I 70 West"),
+            fakes.valhalla_trip(fakes.road(CHICAGO, SIOUX_FALLS, DENVER), 45, "I 90 West"),
+        )
+    )
+
+
+def test_a_storm_can_be_slept_through(api, trip, real_interstate):
+    """The drill closes the fast road. The night it needs anyway, taken early, opens it again."""
+    drill = trip | {"storm_drill": True}
+    plan = post(api, drill).json()
+    stopover = plan["stopover"]
+    fast = plan["routes"][0]
+    best = next(r for r in plan["routes"] if r["id"] == plan["recommendation"]["route_id"])
+    assert stopover["route_id"] == "A"
+    assert stopover["is_night"] is True
+    assert stopover["worst"] in ("low", "moderate")
+    assert stopover["travel_seconds"] == fast["travel_seconds"] < best["travel_seconds"]
+    assert stopover["place"]["name"]
+
+    stop = {"route_id": "A", "mile": stopover["place"]["mile"], "hours": stopover["hours"]}
+    changed = post(api, drill | {"stop": stop}).json()  # the storm has not moved along
+    assert changed["recommendation"]["route_id"] == "A"
+    assert changed["routes"][0]["score"] == stopover["score"]
+    assert changed["routes"][0]["arrival"] == stopover["arrival"]
+    assert changed["stopover"] is None  # it has been taken
+    night = changed["routes"][0]["rests"][0]
+    assert (night["kind"], night["is_planned"]) == ("off_duty", True)
+    assert night["parking"][0]["name"] == stopover["place"]["name"]
+    # The other routes are driven as before.
+    assert changed["routes"][1]["rests"] == plan["routes"][1]["rests"]
+
+
+def test_a_drill_can_be_avoided_by_leaving_later(api, trip, real_interstate):
+    """The storm stays where it was first placed, instead of waiting for the truck."""
+    drill = trip | {"storm_drill": True}
+    later = f"{datetime.fromisoformat(trip['departure']) + timedelta(hours=40):%Y-%m-%dT%H:%M}"
+    followed = post(api, drill | {"departure": later}).json()
+    assert followed["routes"][0]["worst"] == "no_travel"
+    left_behind = post(api, drill | {"departure": later, "drill_departure": trip["departure"]})
+    assert left_behind.json()["routes"][0]["worst"] == "low"
+
+
+def test_required_rests_come_with_places_to_park(plan):
+    for route in plan["routes"]:
+        for rest in route["rests"]:
+            assert len(rest["parking"]) <= 3
+            for place in rest["parking"]:
+                assert rest["mile"] - 45 <= place["mile"] <= rest["mile"] + 0.2
+                assert place["kind"] in ("truck_stop", "rest_area")
+    assert any(rest["parking"] for route in plan["routes"] for rest in route["rests"])
+
+
+def test_checkpoints_describe_the_road_and_the_light(plan):
+    route = plan["routes"][0]
+    assert all(240 < checkpoint["heading"] < 300 for checkpoint in route["checkpoints"])  # west
+    assert {checkpoint["elevation_ft"] for checkpoint in route["checkpoints"]} == {980}
+    assert route["nights"]
+    for night in route["nights"]:
+        assert 0 <= night["from_seconds"] < night["to_seconds"]
+    in_the_dark = [
+        checkpoint
+        for checkpoint in route["checkpoints"]
+        if any(
+            n["from_seconds"] + 600 < checkpoint["elapsed_seconds"] < n["to_seconds"] - 600
+            for n in route["nights"]
+        )
+    ]
+    assert in_the_dark
+    assert all(checkpoint["is_dark"] for checkpoint in in_the_dark)
+
+
+def test_advisories_do_not_change_the_risk_level(api, trip, three_routes, upstream):
+    """A whiteout is worth a warning, but the brief's table has no column for it."""
+
+    def whiteout(request):
+        answer = fakes.open_meteo(request)
+        places = answer.json()
+        for place in places:
+            place["hourly"]["visibility"] = [1000] * len(place["hourly"]["time"])
+        return answer.__class__(200, json=places)
+
+    upstream.get("https://open-meteo.test/v1/forecast").mock(side_effect=whiteout)
+    route = post(api, trip).json()["routes"][0]
+    assert route["worst"] == "low"
+    first = route["checkpoints"][0]
+    assert first["advisories"] == [{"hazard": "low_visibility", "reading": 0.19, "side": None}]
+    assert first["weather"]["visibility_miles"] == 0.2
+
+
+def test_a_taller_truck_or_hazmat_needs_its_own_routes(api, trip, three_routes, windy_nebraska):
+    post(api, trip)
+    plan = post(api, trip | {"height_ft": 14, "hazmat": True}).json()
+    assert (plan["height_ft"], plan["hazmat"]) == (14, True)
+    assert three_routes.call_count == 2
+    sent = fakes.sent_json(three_routes.calls.last.request)["costing_options"]["truck"]
+    assert (sent["height"], sent["hazmat"]) == (4.27, True)
+
+
+def test_the_heatmap_knows_where_the_wind_comes_from(api, plan):
+    heatmap = api.get(CORRIDOR, {"token": plan["corridor_token"]}).json()
+    assert len(heatmap["wind_from_tens"]) == len(heatmap["grid"]["cells"])
+    assert {tens for cell in heatmap["wind_from_tens"] for tens in cell} == {27}  # from the west

@@ -6,6 +6,7 @@ from functools import cache
 
 from django.conf import settings
 
+from planner.providers.alerts.national_weather_service import NationalWeatherService
 from planner.providers.geocoding.open_meteo import OpenMeteoGeocoder
 from planner.providers.geocoding.photon import Photon
 from planner.providers.http import JsonClient
@@ -15,6 +16,8 @@ from planner.providers.weather import met_norway
 from planner.providers.weather.met_norway import MetNorway
 from planner.providers.weather.open_meteo import OpenMeteo
 from planner.services.forecasts import ForecastService
+from planner.services.freight_watch import FreightWatch
+from planner.services.official_warnings import OfficialWarnings
 from planner.services.place_search import PlaceSearch
 from planner.services.route_finder import RouteFinder
 from planner.services.trip_planner import TripPlanner
@@ -36,17 +39,32 @@ def trip_planner() -> TripPlanner:
                 Osrm(_client(settings.OSRM_URL, requests_per_second=1)),
             ]
         ),
-        ForecastService(
-            [
-                OpenMeteo(_client(settings.OPEN_METEO_URL), settings.OPEN_METEO_API_KEY),
-                MetNorway(
-                    _client(
-                        settings.MET_NORWAY_URL,
-                        requests_per_second=met_norway.REQUESTS_PER_SECOND,
-                    )
-                ),
-            ]
-        ),
+        _forecasts(),
+    )
+
+
+@cache
+def freight_watch() -> FreightWatch:
+    return FreightWatch(_forecasts())
+
+
+@cache
+def official_warnings() -> OfficialWarnings:
+    return OfficialWarnings(NationalWeatherService(_client(settings.NWS_URL, read_timeout=8)))
+
+
+@cache
+def _forecasts() -> ForecastService:
+    return ForecastService(
+        [
+            OpenMeteo(_client(settings.OPEN_METEO_URL), settings.OPEN_METEO_API_KEY),
+            MetNorway(
+                _client(
+                    settings.MET_NORWAY_URL,
+                    requests_per_second=met_norway.REQUESTS_PER_SECOND,
+                )
+            ),
+        ]
     )
 
 

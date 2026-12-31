@@ -114,6 +114,8 @@ REST_FRAMEWORK = {
         "routes": "20/minute",
         "trips": "20/minute",
         "corridor": "30/minute",
+        "freight": "30/minute",
+        "warnings": "40/minute",
         "places": "90/minute",
     },
     "NUM_PROXIES": TRUSTED_PROXIES,
@@ -140,6 +142,7 @@ OPEN_METEO_URL = os.environ.get(
     "https://customer-api.open-meteo.com" if OPEN_METEO_API_KEY else "https://api.open-meteo.com",
 )
 MET_NORWAY_URL = os.environ.get("MET_NORWAY_URL", "https://api.met.no")
+NWS_URL = os.environ.get("NWS_URL", "https://api.weather.gov")
 
 # These services ask apps to say who they are, so that they can get in touch instead of blocking.
 UPSTREAM_CLIENT_ID = os.environ.get("UPSTREAM_CLIENT_ID", "haulcast")
