@@ -128,10 +128,11 @@ export function App() {
   };
 
   const showsForm = isEditing || !plan || error !== null;
-  // Another trip starts at the top of the page, and another tab at the top of its own content. On a
-  // desktop that content scrolls by itself. On a phone the page does, under the map and the tabs.
+  // Another trip starts at the top of the page, and another tab at the top of its own content.
   useEffect(() => {
+    // The content scrolls, or on a low screen the whole panel, or on a phone the page.
     scroll.current?.scrollTo(0, 0);
+    scroll.current?.parentElement?.scrollTo(0, 0);
     window.scrollTo(0, 0);
   }, [showsForm, trip]);
   useEffect(() => {

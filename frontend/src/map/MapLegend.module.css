@@ -111,9 +111,10 @@
 }
 
 /* On a phone the names go inside the colours, to leave more of the map visible. */
-@media (max-width: 560px) {
+/* Small, or held sideways. */
+@media (max-width: 560px), (max-height: 560px) {
   .legend {
-    width: 100%;
+    width: min(348px, 100%);
     padding: 5px;
   }
 
@@ -170,5 +171,11 @@
 
   .status {
     display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .legend {
+    width: 100%;
   }
 }

@@ -53,6 +53,11 @@ setWorkerUrl(workerUrl);
 
 const LOWER_48: LngLatBoundsLike = [-124.5, 25, -67, 49];
 
+/** Here the credits of the map would cover the signs of the routes. */
+const SMALL_MAP = '(max-width: 560px), (max-height: 560px)';
+/** How long they stay before they fold into their button, as OpenStreetMap's guidelines allow. */
+const CREDITS_MS = 6000;
+
 /** Close enough to see the bends of the road, and high enough to see the weather ahead. */
 const RIDE_ZOOM = 8.4;
 const RIDE_PITCH = 58;
@@ -133,6 +138,7 @@ export class TripMapController {
     this.map.touchZoomRotate.disableRotation();
     this.map.keyboard.disableRotation();
     this.map.addControl(new AttributionControl({ compact: true }), 'bottom-right');
+    if (matchMedia(SMALL_MAP).matches) setTimeout(foldCredits, CREDITS_MS, container);
     this.map.addControl(new NavigationControl({ showCompass: false }), 'bottom-right');
 
     this.map.on('style.load', () => {
@@ -518,4 +524,9 @@ export class TripMapController {
     });
     return new Marker({ element, ...hang(callout) }).setLngLat(position).addTo(this.map);
   }
+}
+
+/** What the map library does by itself, but only once the map is dragged. */
+function foldCredits(container: HTMLElement): void {
+  container.querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
 }

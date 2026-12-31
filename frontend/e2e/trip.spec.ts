@@ -232,3 +232,17 @@ test('a new trip starts at the top, and a new tab at its beginning', async ({ ap
   expect(gap).toBeGreaterThan(0);
   expect(gap).toBeLessThan(200); // the note about the storm stands in between
 });
+
+test('on a phone held sideways, the results can still be reached', async ({ app, isMobile }) => {
+  test.skip(!isMobile, 'desktops are not that low');
+  await planExample(app);
+  for (const [width, height] of [
+    [667, 375],
+    [844, 390],
+  ] as const) {
+    await app.setViewportSize({ width, height });
+    // A trial click scrolls there, and fails if something else would be hit.
+    await app.getByRole('button', { name: /^C I-90/ }).click({ trial: true });
+    await app.getByRole('button', { name: 'Ride along' }).click({ trial: true });
+  }
+});

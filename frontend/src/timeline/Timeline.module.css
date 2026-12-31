@@ -76,10 +76,13 @@
 
 .time {
   display: flex;
+  overflow: hidden;
+  max-width: 100%;
   flex: none;
   align-items: baseline;
   gap: 9px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .time strong {
@@ -87,7 +90,9 @@
 }
 
 .time span {
+  overflow: hidden;
   color: var(--ink-soft);
+  text-overflow: ellipsis;
 }
 
 .truck {
@@ -287,8 +292,20 @@
   }
 }
 
-@media (max-width: 360px) {
+@media (max-width: 400px) {
   .time strong {
-    font-size: 1rem;
+    font-size: 1.0625rem;
+  }
+}
+
+/* A phone held sideways: every line counts. */
+@media (max-height: 560px) {
+  .timeline {
+    padding-block: 8px 4px;
+  }
+
+  .reading,
+  .tools .ride span {
+    display: none;
   }
 }
