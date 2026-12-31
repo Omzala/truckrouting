@@ -28,11 +28,6 @@ class DepartureOption:
     score: Score
     worst: RiskLevel
 
-    @property
-    def hazard_miles(self) -> tuple[int, int, int]:
-        """No Travel, Severe and High miles, for comparing departures on danger alone."""
-        return self.score[:3]
-
 
 def departure_outlook(
     timetables: Sequence[Timetable],
@@ -53,5 +48,5 @@ def departure_outlook(
 
 def safer_departure(options: Sequence[DepartureOption]) -> DepartureOption | None:
     """The least hazardous later departure, or None if leaving as planned is already as good."""
-    safest = min(options, key=lambda option: (option.hazard_miles, option.departure))
-    return safest if safest.hazard_miles < options[0].hazard_miles else None
+    safest = min(options, key=lambda option: (option.score.dangerous_miles, option.departure))
+    return safest if safest.score.dangerous_miles < options[0].score.dangerous_miles else None

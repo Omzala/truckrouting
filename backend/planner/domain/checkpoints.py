@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import pairwise
 
 from planner.domain.geo import Coordinate
@@ -20,6 +20,8 @@ _MIN_FINAL_GAP = 0.1
 class Checkpoint:
     mile: float
     position: Coordinate
+    driving: float
+    """Seconds of driving to get here."""
     elapsed: float
     """Seconds from departure to arrival here, rest included."""
 
@@ -34,18 +36,26 @@ class Timetable:
     bounds: tuple[float, ...]
     """Miles where one checkpoint's stretch of road ends and the next begins."""
 
+    def with_schedule(self, schedule: Schedule) -> Timetable:
+        """The same road and checkpoints, with other rests on the way."""
+        return replace(
+            self,
+            schedule=schedule,
+            checkpoints=tuple(
+                replace(c, elapsed=schedule.elapsed(c.driving)) for c in self.checkpoints
+            ),
+        )
+
 
 def build_timetable(route: Route, schedule: Schedule, interval: int) -> Timetable:
     miles = checkpoint_miles(route.miles, interval)
-    return Timetable(
-        route=route,
-        schedule=schedule,
-        checkpoints=tuple(
-            Checkpoint(m, route.path.at(m), schedule.elapsed(route.clock.seconds_at(m)))
-            for m in miles
-        ),
-        bounds=stretch_bounds(miles),
-    )
+    checkpoints = []
+    for mile in miles:
+        driving = route.clock.seconds_at(mile)
+        checkpoints.append(
+            Checkpoint(mile, route.path.at(mile), driving, schedule.elapsed(driving))
+        )
+    return Timetable(route, schedule, tuple(checkpoints), stretch_bounds(miles))
 
 
 def checkpoint_miles(length: float, interval: int) -> tuple[float, ...]:

@@ -1,6 +1,6 @@
 import pytest
 
-from planner.domain.schedule import HOUR, RestKind, build_schedule
+from planner.domain.schedule import HOUR, PlannedStop, Rest, RestKind, build_schedule
 
 
 def total_hours(driving: float, with_rests: bool = True) -> float:
@@ -36,3 +36,58 @@ def test_arrival_at_the_rest_point_is_before_the_rest():
     assert [r.kind for r in schedule.rests] == [RestKind.BREAK, RestKind.OFF_DUTY]
     assert schedule.elapsed(11 * HOUR) == 11.5 * HOUR
     assert schedule.elapsed(11.01 * HOUR) == pytest.approx(21.51 * HOUR)
+
+
+def plan(driving: float, stop: tuple[float, float], with_rests: bool = True) -> list[tuple]:
+    """Rests as (kind, hours of driving before it, its hours), for a stop given the same way."""
+    planned = PlannedStop(*(hours * HOUR for hours in stop))
+    schedule = build_schedule(driving * HOUR, with_rests=with_rests, stop=planned)
+    return [(r.kind, r.after_driving / HOUR, r.length / HOUR) for r in schedule.rests]
+
+
+def test_ten_hours_taken_early_replace_the_night_that_was_due_later():
+    """The point of sleeping before a storm: the night moves, and the trip takes no longer."""
+    assert plan(17, stop=(6, 10)) == [(RestKind.OFF_DUTY, 6, 10), (RestKind.BREAK, 14, 0.5)]
+    assert total_hours(17) == 17 + 0.5 + 10
+
+
+def test_a_long_enough_wait_counts_as_the_break():
+    assert plan(10, stop=(3, 1)) == [(RestKind.WAIT, 3, 1)]
+
+
+def test_a_night_covers_a_break_that_is_due_at_the_same_place():
+    assert plan(12, stop=(3, 1)) == [(RestKind.WAIT, 3, 1), (RestKind.OFF_DUTY, 11, 10)]
+
+
+def test_waiting_uses_up_the_fourteen_hour_shift():
+    """Four hours of waiting leave ten for driving, although the driving limit is eleven."""
+    assert plan(12, stop=(4, 4)) == [(RestKind.WAIT, 4, 4), (RestKind.OFF_DUTY, 10, 10)]
+    # With no hours left at all, the night begins where the truck is.
+    assert plan(12, stop=(7, 8)) == [(RestKind.WAIT, 7, 8), (RestKind.OFF_DUTY, 7, 10)]
+
+
+def test_a_planned_stop_replaces_a_rest_that_is_due_at_the_same_place():
+    assert plan(12, stop=(8, 2)) == [(RestKind.WAIT, 8, 2), (RestKind.OFF_DUTY, 11, 10)]
+
+
+def test_team_drivers_can_plan_a_stop_too():
+    assert plan(30, stop=(5, 3), with_rests=False) == [(RestKind.WAIT, 5, 3)]
+
+
+def test_a_stop_at_or_after_the_destination_is_left_out():
+    assert plan(5, stop=(5, 3)) == []
+
+
+def test_only_the_drivers_own_stop_is_marked_as_planned():
+    schedule = build_schedule(17 * HOUR, with_rests=True, stop=PlannedStop(6 * HOUR, 10 * HOUR))
+    assert schedule.rests[0] == Rest(RestKind.OFF_DUTY, 6 * HOUR, 10 * HOUR, is_planned=True)
+    assert not schedule.rests[1].is_planned
+
+
+def test_driving_undoes_elapsed():
+    schedule = build_schedule(15 * HOUR, with_rests=True)  # rests after 8 and 11 hours of driving
+    for driven in (0, 3, 7.9, 9.5, 12, 15):
+        assert schedule.driving(schedule.elapsed(driven * HOUR)) == pytest.approx(driven * HOUR)
+    assert schedule.driving(8.2 * HOUR) == 8 * HOUR  # on the break
+    assert schedule.driving(20 * HOUR) == 11 * HOUR  # asleep
+    assert schedule.driving(99 * HOUR) == 15 * HOUR  # arrived long ago

@@ -32,6 +32,11 @@ class Score(NamedTuple):
     average_risk: float
     travel_minutes: int
 
+    @property
+    def dangerous_miles(self) -> tuple[int, int, int]:
+        """No Travel, Severe and High miles, for comparing plans on danger alone."""
+        return self[:3]
+
 
 @dataclass(frozen=True, slots=True)
 class Comparison:
