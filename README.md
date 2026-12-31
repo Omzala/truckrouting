@@ -67,10 +67,12 @@ A ranking tells a driver which road to take. These answer what they ask next.
 | Is there an official warning? | Alerts from the National Weather Service, matched to the hour you pass. One that starts after you are through is shown as that |
 | Where can I park? | The last truck stops before each required rest, from 4,500 across the country |
 | What will it be like? | **Ride along**: the map follows the truck through the forecast, and announces what comes next. "Follow me" uses your real position instead, which never leaves your device |
+| What if I lose the signal? | The app and your last trips open without one, with the time of their forecast |
+| I'm already on my way | A trip under way opens where the truck is by now. One press checks the rest of it again from there, with the hours you have already driven |
 | Where is it rough today? | The start page ranks 14 of the busiest freight corridors for the next 24 hours. One click plans any of them |
 | Can I just type it? | "Chicago to Denver tomorrow 6am, 42k" is enough |
 
-Your last trips stay in your browser. Open one again, and it says what the forecast has changed.
+Your last trips stay on your device. Open one again, and it says what the forecast has changed.
 
 ## How a trip is planned
 
@@ -98,7 +100,7 @@ frontend/src/
   trip/        The form, one-line entry, share links and the last trips.
   routes/      Route comparison, the storm stop, checkpoints, departure outlook.
   road/        The road ahead: turns a route into signs, and reads them aloud.
-  drive/       Ride along and GPS.
+  drive/       Ride along, GPS, and planning on from where the driver is.
   map/         The map, with the heatmap under map/heatmap and the wind under map/wind.
   timeline/    The forecast slider, its clock and the chart along the road.
 ```
@@ -115,7 +117,7 @@ frontend/src/
 | When are two routes tied? | When the numbers shown to the driver are equal | 12.3 Severe miles should not lose to 12.1 and overrule a two-hour difference |
 | Do crosswinds, ice or fog change the risk level? | No. They get a yellow sign, and the level follows the brief's table alone | A 40 mph wind from the side is worse than one from the front, but a level that differs from the table would be hard to trust |
 | When is a stop worth suggesting? | If it leaves fewer dangerous miles than the best route, or as few and arrives at least 15 minutes sooner | It must beat the recommendation on the recommendation's own terms |
-| Does the ETA include rest? | Yes: 30 minutes after 8 hours of driving, and 10 hours after 11 hours of driving or 14 on duty (49 CFR 395.3). It can be switched off for teams. | A 1,000-mile trip takes 27 hours, not 17. Without rest, the weather would be looked up at the wrong time for the whole second day |
+| Does the ETA include rest? | Yes: 30 minutes after 8 hours of driving, and 10 hours after 11 hours of driving or 14 on duty (49 CFR 395.3). Hours driven before the trip count. It can be switched off for teams. | A 1,000-mile trip takes 27 hours, not 17. Without rest, the weather would be looked up at the wrong time for the whole second day |
 
 One detail that is easy to get wrong: forecasts give wind *at* each hour, but rain and snow for the
 hour that *ends* then. A truck passing at 2:20 PM needs the wind between the 2 and 3 PM values, and
@@ -167,8 +169,10 @@ production. If no weather service answers, the app says so. It never treats miss
 
 - **Nothing to steal.** No database, accounts, sessions or cookies. A trip is worked out and forgotten.
 - **Private by design.** Share links keep the trip after `#`, which browsers never send to a server.
-  The last trips are kept in your own browser. "Follow me" compares your position with the route on
-  your device, and sends it nowhere. Logs name the service that failed, never where a driver is going.
+  The last trips and their forecasts are kept in your own browser, and "Forget" removes both. "Follow
+  me" compares your position with the route on your device. Only "Check the rest from here" sends it,
+  because a route has to start somewhere. Logs name the service that failed, never where a driver is
+  going.
 - **Strict input.** Every field has a type and a range, unknown fields are refused, and bodies over
   10 KB are rejected.
 - **Not a free proxy.** The heatmap and the warnings only accept tokens signed by the server, so nobody
