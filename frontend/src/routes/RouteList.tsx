@@ -1,10 +1,13 @@
+import { Siren } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import type { RouteWarnings } from '../api/queries';
 import type { Route, TripPlan } from '../api/types';
 import { describeSlack, type Deadline } from '../lib/deadline';
 import { formatDayClock, formatDuration, formatMiles, formatZone } from '../lib/format';
 import type { Journey } from '../lib/journey';
 import { RISK_LABELS } from '../lib/risk';
+import { namesInForce } from '../road/briefing';
 import type { TripRequest } from '../trip/tripRequest';
 import { describeHazards, explainChoice, explainDeadline } from './explain';
 import { HighwayShields } from './HighwayShields';
@@ -15,6 +18,7 @@ interface Props {
   trip: TripRequest;
   plan: TripPlan;
   journeys: Journey[];
+  warnings: Record<string, RouteWarnings | undefined>;
   deadline: Deadline | null;
   selectedId: string;
   onSelect: (routeId: string) => void;
@@ -23,7 +27,16 @@ interface Props {
 }
 
 /** The recommended route on a guide sign, with the alternatives under it. */
-export function RouteList({ trip, plan, journeys, deadline, selectedId, onSelect, aside }: Props) {
+export function RouteList({
+  trip,
+  plan,
+  journeys,
+  warnings,
+  deadline,
+  selectedId,
+  onSelect,
+  aside,
+}: Props) {
   const { route_id, is_safe } = plan.recommendation;
   const best = journeys.find(({ route }) => route.id === route_id);
   const others = journeys.filter(({ route }) => route.id !== route_id);
@@ -62,6 +75,7 @@ export function RouteList({ trip, plan, journeys, deadline, selectedId, onSelect
               ? explainChoice(plan)
               : `Every route crosses No travel weather. This one has the least: ${describeHazards(best.route) ?? ''}.`}
           </span>
+          <InForce warnings={warnings[best.route.id]} />
           {late && <span className={styles.late}>{late}</span>}
         </button>
       </div>
@@ -90,6 +104,7 @@ export function RouteList({ trip, plan, journeys, deadline, selectedId, onSelect
             <span className={styles.hazards} data-level={route.worst}>
               {describeHazards(route) ?? `${RISK_LABELS[route.worst]} risk at worst`}
             </span>
+            <InForce warnings={warnings[route.id]} />
           </button>
         );
       })}
@@ -100,6 +115,25 @@ export function RouteList({ trip, plan, journeys, deadline, selectedId, onSelect
 function asSentence(parts: (string | false)[]): string {
   const text = parts.filter(Boolean).join(', ');
   return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/**
+ * Official warnings on a route. They stand on the card itself, because they can be right where the
+ * forecast that ranks the routes sees nothing.
+ */
+function InForce({ warnings }: { warnings: RouteWarnings | undefined }) {
+  const names = namesInForce(warnings?.data);
+  if (names.length === 0) return null;
+  const [first, second, ...others] = names;
+  return (
+    <span className={styles.inForce}>
+      <Siren size={18} aria-hidden="true" />
+      <span>
+        {[first, second].filter(Boolean).join(', ')}
+        {others.length > 0 && ` and ${others.length} more`}
+      </span>
+    </span>
+  );
 }
 
 interface TimesProps {

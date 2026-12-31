@@ -1,4 +1,10 @@
-import { keepPreviousData, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  queryOptions,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 
 import type { KeptPlan } from '../routes/KeptNotice';
 import { toShareHash, type TripRequest } from '../trip/tripRequest';
@@ -53,19 +59,21 @@ export function useTripPlan(trip: TripRequest | null) {
     retry: false,
     queryFn: () => recall<TripPlan>(id ?? '', 'plan').catch(() => null),
   });
-  const kept = problem && recalled.data ? recalled.data : null;
+  // It stays on screen until there is a new one, so that nothing vanishes when the signal is back.
+  const kept = recalled.data && (problem || !plan.data) ? recalled.data : null;
 
   return {
     preview: routes.data,
     plan: kept?.answer ?? plan.data,
     kept: kept && { at: kept.at, because: whyKept(problem) },
-    isOutdated: plan.isPlaceholderData,
+    isOutdated: plan.isPlaceholderData && !kept,
     error: kept ? null : problem,
     isPlanning: routes.isFetching || plan.isFetching || (problem !== null && recalled.isFetching),
   };
 }
 
 function whyKept(problem: Error | null): KeptPlan['because'] {
+  if (problem === null) return 'refreshing';
   if (!(problem instanceof ApiError)) return 'no-answer';
   if (problem.code === 'offline') return 'no-signal';
   return 'departure' in problem.fields ? 'under-way' : 'no-answer';
@@ -118,21 +126,39 @@ export function useCorridor(trip: TripRequest | null, token: string | undefined)
   });
 }
 
-/** Official warnings on one route. A simulated trip has none, and no token to ask with. */
-export function useWarnings(trip: TripRequest | null, route: Route | undefined) {
-  const token = route?.warnings_token;
-  return useQuery({
-    queryKey: ['warnings', token],
-    enabled: Boolean(token),
-    staleTime: 5 * MINUTE,
-    refetchInterval: 10 * MINUTE,
-    queryFn: ({ signal }) =>
-      askOrRecall(keptId(trip), `warnings-${route?.id ?? ''}`, async () => {
-        const params = { token: token ?? '' };
-        return (await getJson<{ warnings: OfficialWarning[] }>('/warnings/', params, signal))
-          .warnings;
-      }),
+export interface RouteWarnings {
+  /** Undefined while they are being looked up. */
+  data: OfficialWarning[] | undefined;
+  isError: boolean;
+}
+
+/**
+ * Official warnings on each route, by its id. A simulated trip has none, and no token to ask with.
+ */
+export function useWarnings(
+  trip: TripRequest | null,
+  routes: Route[],
+): Record<string, RouteWarnings | undefined> {
+  const results = useQueries({
+    queries: routes.map(({ id, warnings_token: token }) => ({
+      queryKey: ['warnings', token],
+      enabled: token !== null,
+      staleTime: 5 * MINUTE,
+      refetchInterval: 10 * MINUTE,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        askOrRecall(keptId(trip), `warnings-${id}`, async () => {
+          const params = { token: token ?? '' };
+          return (await getJson<{ warnings: OfficialWarning[] }>('/warnings/', params, signal))
+            .warnings;
+        }),
+    })),
   });
+  return Object.fromEntries(
+    routes.map(({ id }, i) => [
+      id,
+      { data: results[i]?.data, isError: results[i]?.isError ?? false },
+    ]),
+  );
 }
 
 /** How rough the country's freight corridors will be in the next day, for the start page. */

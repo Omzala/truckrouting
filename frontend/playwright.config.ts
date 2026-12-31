@@ -12,6 +12,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
+  // GitHub's machines have two slow cores, and draw the maps without a graphics card.
+  timeout: process.env.CI ? 90_000 : 30_000,
+  expect: { timeout: process.env.CI ? 25_000 : 5_000 },
   reporter: 'list',
   use: {
     baseURL: API,

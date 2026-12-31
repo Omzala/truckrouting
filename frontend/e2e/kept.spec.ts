@@ -27,9 +27,18 @@ test.describe('in a dead zone', () => {
     await expect(page.getByText('Best route', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /^A I-80, I-76/ })).toBeVisible();
 
+    // The trip stays on screen while a new forecast is on its way, however long that takes.
+    await page.evaluate(() => {
+      const watch = new MutationObserver(() => {
+        if (!document.body.innerText.includes('Best route')) document.title = 'It vanished';
+      });
+      watch.observe(document.body, { childList: true, subtree: true });
+    });
     await context.setOffline(false);
     await expect(page.getByText('You have no signal.')).toBeHidden();
+    await expect(page.getByText('This is the forecast from')).toBeHidden();
     await expect(page.getByText('Best route', { exact: true })).toBeVisible();
+    await expect(page).not.toHaveTitle('It vanished');
   });
 });
 

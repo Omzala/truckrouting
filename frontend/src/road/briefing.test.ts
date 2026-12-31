@@ -141,13 +141,12 @@ describe('official warnings', () => {
 
   test('are named once each, the gravest first', () => {
     const watch: OfficialWarning = { ...warning, event: 'Flood Watch', severity: 'minor' };
-    const events = briefing({}, [
-      watch,
-      warning,
-      { ...warning, from_mile: 0 },
-      { ...warning, event: 'Avalanche Warning', is_met: false },
+    const missed = { ...warning, event: 'Avalanche Warning', is_met: false };
+    expect(namesInForce([watch, warning, { ...warning, from_mile: 0 }, missed])).toEqual([
+      'Blizzard Warning',
+      'Flood Watch',
     ]);
-    expect(namesInForce(events)).toEqual(['Blizzard Warning', 'Flood Watch']);
+    expect(namesInForce(undefined)).toEqual([]);
   });
 
   test('count as trouble only if they are met', () => {

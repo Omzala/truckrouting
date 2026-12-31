@@ -8,13 +8,14 @@ import styles from './KeptNotice.module.css';
 export interface KeptPlan {
   /** When this forecast was made. */
   at: string;
-  because: 'no-signal' | 'under-way' | 'no-answer';
+  because: 'no-signal' | 'under-way' | 'no-answer' | 'refreshing';
 }
 
 const REASONS: Record<KeptPlan['because'], string> = {
   'no-signal': 'You have no signal.',
   'under-way': 'You are on your way.',
   'no-answer': 'The forecast can’t be refreshed right now.',
+  refreshing: 'Getting a new forecast.',
 };
 
 interface Props {

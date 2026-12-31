@@ -21,7 +21,9 @@ test('the road ahead has the storm, the official warning and somewhere to park',
   app,
 }) => {
   await planExample(app);
-  await app.getByRole('button', { name: /^A I-80, I-76/ }).click();
+  const card = app.getByRole('button', { name: /^A I-80, I-76/ });
+  await expect(card).toContainText('Winter Storm Warning'); // before anyone opens the tab for it
+  await card.click();
   await openTab(app, 'Road ahead');
   const road = app.getByRole('region', { name: 'The road ahead on route A' });
   await expect(road.getByText('Leave Chicago, IL')).toBeVisible();

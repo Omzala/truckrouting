@@ -1,6 +1,7 @@
 import { Navigation, Printer, Siren, Square, Volume2 } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
+import type { RouteWarnings } from '../api/queries';
 import type { RoadsidePlace, TripPlan } from '../api/types';
 import { formatDayClock, formatDuration, formatMiles, formatNumber } from '../lib/format';
 import type { Journey } from '../lib/journey';
@@ -16,18 +17,18 @@ interface Props {
   plan: TripPlan;
   journey: Journey;
   events: RoadEvent[];
-  /** Whether official warnings could be checked. Undefined while that is going on. */
-  hasWarnings: boolean | undefined;
+  /** Undefined for a simulated trip, which has no official warnings. */
+  warnings: RouteWarnings | undefined;
   /** Shows an event on the map, at the time it happens. */
   onShow: (event: RoadEvent) => void;
   onRide: () => void;
 }
 
 /** The trip as a road, with a sign for everything the driver should know, in driving order. */
-export function RoadAhead({ trip, plan, journey, events, hasWarnings, onShow, onRide }: Props) {
+export function RoadAhead({ trip, plan, journey, events, warnings, onShow, onRide }: Props) {
   const { route } = journey;
   const current = useCurrentEvent(events);
-  const inForce = namesInForce(events);
+  const inForce = namesInForce(warnings?.data);
   const { isReading, start, stop } = useReader(events, onShow);
   const list = useRef<HTMLOListElement>(null);
 
@@ -118,8 +119,8 @@ export function RoadAhead({ trip, plan, journey, events, hasWarnings, onShow, on
         ))}
       </ol>
       <p className={styles.note}>
-        {hasWarnings === false && 'Official warnings could not be checked. '}
-        {hasWarnings === true && 'Official warnings from the National Weather Service. '}
+        {warnings?.isError && 'Official warnings could not be checked. '}
+        {warnings?.data && 'Official warnings from the National Weather Service. '}
         Check posted signs and official closures before you drive.
       </p>
     </section>

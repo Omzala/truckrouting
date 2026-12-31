@@ -1,4 +1,5 @@
-import type { OfficialWarning, TripPlan } from '../api/types';
+import type { RouteWarnings } from '../api/queries';
+import type { TripPlan } from '../api/types';
 import type { Deadline } from '../lib/deadline';
 import type { Journey } from '../lib/journey';
 import { NARROW, useMedia } from '../lib/useMedia';
@@ -24,7 +25,8 @@ interface Props {
   /** The selected route. */
   journey: Journey;
   events: RoadEvent[];
-  warnings: { data: OfficialWarning[] | undefined; isError: boolean };
+  /** Of every route, by its id. */
+  warnings: Record<string, RouteWarnings | undefined>;
   deadline: Deadline | null;
   /** What the forecast has changed since the driver last looked at this trip. */
   change: string | null;
@@ -74,12 +76,8 @@ export function TripResults(props: Props) {
             plan={plan}
             journey={journey}
             events={events}
-            hasWarnings={
-              journey.route.warnings_token === null
-                ? undefined
-                : warnings.isError
-                  ? false
-                  : warnings.data && true
+            warnings={
+              journey.route.warnings_token === null ? undefined : warnings[journey.route.id]
             }
             onShow={props.onShowEvent}
             onRide={() => {
@@ -116,7 +114,17 @@ export function TripResults(props: Props) {
   );
 }
 
-function Routes({ trip, plan, journeys, journey, deadline, kept, isPlanning, onPlan }: Props) {
+function Routes({
+  trip,
+  plan,
+  journeys,
+  journey,
+  warnings,
+  deadline,
+  kept,
+  isPlanning,
+  onPlan,
+}: Props) {
   const { chooseRoute } = useView.getState();
   // A plan from last time can't offer another one: that takes a new forecast.
   const isFresh = kept === null;
@@ -127,6 +135,7 @@ function Routes({ trip, plan, journeys, journey, deadline, kept, isPlanning, onP
         trip={trip}
         plan={plan}
         journeys={journeys}
+        warnings={warnings}
         deadline={deadline}
         selectedId={selectedId}
         onSelect={chooseRoute}

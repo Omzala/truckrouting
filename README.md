@@ -64,7 +64,7 @@ A ranking tells a driver which road to take. These answer what they ask next.
 | Would leaving later help? | The same comparison for each of the next 24 hourly departures |
 | Will I make my appointment? | Enter one, and every route says how early or late it is, and when you have to leave at the latest |
 | What do I have to watch for? | **The road ahead**, sign by sign: rough stretches, crosswinds on the side of the trailer they hit, black ice, whiteouts, low sun, diesel that can gel, darkness and time zones. To read, to hear, or on paper |
-| Is there an official warning? | Alerts from the National Weather Service, matched to the hour you pass. One that starts after you are through is shown as that |
+| Is there an official warning? | Alerts from the National Weather Service, matched to the hour you pass. They stand on the route cards, because a forecaster can know better than the forecast that ranks the routes |
 | Where can I park? | The last truck stops before each required rest, from 4,500 across the country |
 | What will it be like? | **Ride along**: the map follows the truck through the forecast, and announces what comes next. "Follow me" uses your real position instead, which never leaves your device |
 | What if I lose the signal? | The app and your last trips open without one, with the time of their forecast |

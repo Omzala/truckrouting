@@ -67,10 +67,11 @@ export function App() {
   const { chosenRoute, theme, tab, isRiding, chooseRoute, setTab, setRiding } = useView();
   const selectedId = chosenRoute ?? trip?.stop?.routeId ?? plan?.recommendation.route_id ?? '';
   const journey = journeys.find(({ route }) => route.id === selectedId) ?? journeys[0];
-  const warnings = useWarnings(trip, journey?.route);
+  const warnings = useWarnings(trip, plan?.routes ?? NO_ROUTES);
+  const onThisRoute = journey && warnings[journey.route.id]?.data;
   const events = useMemo(
-    () => (journey ? buildBriefing(journey, warnings.data) : []),
-    [journey, warnings.data],
+    () => (journey ? buildBriefing(journey, onThisRoute) : []),
+    [journey, onThisRoute],
   );
   const deadline = useMemo(
     () => (plan && trip ? readDeadline(trip.deliverBy, plan.destination_timezone) : null),
@@ -295,3 +296,4 @@ const roundedUp = ({ drivenHours, waitedHours }: { drivenHours: number; waitedHo
 });
 
 const NO_CORRIDORS: never[] = [];
+const NO_ROUTES: never[] = [];

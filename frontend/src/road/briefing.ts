@@ -80,12 +80,11 @@ export function buildBriefing(journey: Journey, warnings: OfficialWarning[] = []
   );
 }
 
-/** The names of the official warnings in force on the way, the gravest first. */
-export function namesInForce(events: RoadEvent[]): string[] {
-  const met = events.flatMap(({ warning }) => (warning?.is_met ? warning : []));
-  const byGravity = met.sort(
-    (a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity),
-  );
+/** The names of the official warnings that will be in force when the truck passes, gravest first. */
+export function namesInForce(warnings: OfficialWarning[] = []): string[] {
+  const byGravity = warnings
+    .filter(({ is_met }) => is_met)
+    .sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity));
   return [...new Set(byGravity.map(({ event }) => event))];
 }
 
