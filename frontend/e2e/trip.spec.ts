@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 
-import { expect, hourSlider, openTab, planExample, test } from './app';
+import { expect, hourSlider, openTab, planExample, test, untilStill } from './app';
 
 test('plans a typed trip and recommends the calm route over the fast one', async ({ app }) => {
   await app.getByRole('combobox', { name: 'From' }).fill('chicago');
@@ -124,16 +124,18 @@ test('problems are explained and the form stays filled in', async ({ app }) => {
 for (const theme of ['day', 'night']) {
   test(`has no accessibility violations in ${theme} colours`, async ({ app }) => {
     if (theme === 'night') await app.getByRole('button', { name: /night colours/ }).click();
-    const audit = () => new AxeBuilder({ page: app }).exclude('.maplibregl-canvas').analyze();
+    const audit = async () => {
+      await untilStill(app);
+      return new AxeBuilder({ page: app }).exclude('.maplibregl-canvas').analyze();
+    };
+    await expect(app.getByRole('region', { name: 'Freight corridors' })).toBeVisible();
     expect((await audit()).violations).toEqual([]);
     await planExample(app);
     for (const tab of ['Routes', 'Road ahead', 'Checkpoints'] as const) {
       await openTab(app, tab);
-      await app.waitForTimeout(250); // the tab fades in, and half-faded text has little contrast
       expect((await audit()).violations, tab).toEqual([]);
     }
     await app.getByRole('button', { name: 'Ride along' }).click();
-    await app.waitForTimeout(500); // the panel slides out
     expect((await audit()).violations, 'Ride along').toEqual([]);
   });
 }
@@ -207,4 +209,26 @@ test('nothing makes the page scroll sideways', async ({ app }) => {
   await planExample(app);
   const overflow = await app.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test('a new trip starts at the top, and a new tab at its beginning', async ({ app, isMobile }) => {
+  test.skip(!isMobile, 'on a desktop, only the panel scrolls');
+  await planExample(app);
+  await app.getByRole('button', { name: 'Edit' }).click();
+  await app.getByText('Simulate a winter storm').click(); // far down the form
+  await app.getByRole('button', { name: 'Update trip' }).click();
+  await expect(app.getByText('This is not a real forecast.')).toBeVisible();
+  expect(await app.evaluate(() => scrollY)).toBe(0);
+
+  await openTab(app, 'Checkpoints');
+  await app.evaluate(() => {
+    scrollTo(0, 3000);
+  });
+  await openTab(app, 'Road ahead');
+  const tabs = await app.getByRole('tablist').boundingBox();
+  const first = await app.getByRole('button', { name: 'Listen' }).boundingBox();
+  if (!tabs || !first) throw new Error('nothing to compare');
+  const gap = first.y - (tabs.y + tabs.height);
+  expect(gap).toBeGreaterThan(0);
+  expect(gap).toBeLessThan(200); // the note about the storm stands in between
 });

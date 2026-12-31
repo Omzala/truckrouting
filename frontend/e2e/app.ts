@@ -51,4 +51,15 @@ export async function planExample(app: Page): Promise<void> {
 export const openTab = (app: Page, name: 'Routes' | 'Road ahead' | 'Checkpoints') =>
   app.getByRole('tab', { name }).click();
 
+/** Waits until nothing fades or slides any more. Half-faded text has little contrast. */
+export const untilStill = (app: Page) =>
+  app.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        ({ playState, effect }) =>
+          playState !== 'running' || effect?.getTiming().iterations === Infinity,
+      ),
+  );
+
 export const hourSlider = (app: Page) => app.getByRole('slider', { name: 'Hours after departure' });
