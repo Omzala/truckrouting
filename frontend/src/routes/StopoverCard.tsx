@@ -1,6 +1,7 @@
 import { ArrowRight, BedDouble, Hourglass, Undo2 } from 'lucide-react';
 
 import type { Route, TripPlan } from '../api/types';
+import { describeSlack, type Deadline } from '../lib/deadline';
 import { formatDayClock, formatDuration, formatNumber } from '../lib/format';
 import { RISK_LABELS } from '../lib/risk';
 import { dangerousMiles } from '../trip/savedTrips';
@@ -11,6 +12,7 @@ interface Props {
   plan: TripPlan;
   /** The stop that is part of the plan already, if any. */
   stop: TripStop | null;
+  deadline: Deadline | null;
   isPlanning: boolean;
   onChange: (stop: TripStop | null) => void;
 }
@@ -19,12 +21,13 @@ interface Props {
  * A stop that lets bad weather pass. On a blue sign, like every service sign along a highway that
  * tells a driver where to rest.
  */
-export function StopoverCard({ plan, stop, isPlanning, onChange }: Props) {
-  if (stop) return <Taken plan={plan} stop={stop} isPlanning={isPlanning} onChange={onChange} />;
+export function StopoverCard(props: Props) {
+  const { plan, stop, deadline, isPlanning, onChange } = props;
+  if (stop) return <Taken {...props} stop={stop} />;
   const { stopover } = plan;
   if (!stopover) return null;
 
-  const { route_id, place, begins, timezone, hours, is_night, worst, score } = stopover;
+  const { route_id, place, begins, timezone, hours, is_night, worst, score, arrival } = stopover;
   const without = plan.routes.find(({ id }) => id === route_id);
   const best = plan.routes.find(({ id }) => id === plan.recommendation.route_id);
   const Icon = is_night ? BedDouble : Hourglass;
@@ -39,7 +42,9 @@ export function StopoverCard({ plan, stop, isPlanning, onChange }: Props) {
           ? `Take the ten hours off that you need anyway at ${place.name}`
           : `Wait at ${place.name}`}
         {place.near && ` in ${place.near}`}, from {formatDayClock(begins, timezone)}. When you drive
-        on, route {route_id} has nothing above {RISK_LABELS[worst]}.
+        on, route {route_id} has nothing above {RISK_LABELS[worst]}, and you get there{' '}
+        {formatDayClock(arrival, plan.destination_timezone)}
+        {deadline && `, ${describeSlack(deadline.slack(arrival))}`}.
       </p>
       <dl>
         <div>

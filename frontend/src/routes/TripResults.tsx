@@ -127,6 +127,7 @@ function Routes({ trip, plan, journeys, journey, deadline, isPlanning, onPlan }:
           <StopoverCard
             plan={plan}
             stop={trip.stop}
+            deadline={deadline}
             isPlanning={isPlanning}
             onChange={(stop) => {
               onPlan(stoppingAt(trip, stop));

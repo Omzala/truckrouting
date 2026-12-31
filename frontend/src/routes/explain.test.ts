@@ -50,7 +50,7 @@ test.each([
   ],
   [
     plan(route('A', {}, 10), route('B', {}, 10.75), 'travel_minutes'),
-    'As safe as route B, and 45 m faster.',
+    'As safe as route B, and 45 min faster.',
   ],
 ])('explains the choice: %#', (trip, text) => {
   expect(explainChoice(trip)).toBe(text);
@@ -79,16 +79,28 @@ describe('when there is an appointment at noon in Chicago', () => {
 
   test('names a route that is on time, and what it costs', () => {
     expect(explain(arriving('B', '18:35'), arriving('A', '17:00', { severe_miles: 50 }))).toBe(
-      'This gets there 35 m late. Route A is on time, but has 50 miles Severe.',
+      'This gets there 35 min late. Route A is on time, but has 50 miles Severe.',
     );
     expect(explain(arriving('B', '18:35'), arriving('A', '17:00'))).toBe(
-      'This gets there 35 m late. Route A is on time, with nothing above Moderate.',
+      'This gets there 35 min late. Route A is on time, with nothing above Moderate.',
+    );
+  });
+
+  test('points at a stop that is on time, because that is also safe', () => {
+    const trip = plan(
+      arriving('B', '18:35'),
+      arriving('A', '17:00', { severe_miles: 50 }),
+      'severe_miles',
+    );
+    const stopover = { arrival: '2026-12-30T17:00:00Z' } as TripPlan['stopover'];
+    expect(explainDeadline({ ...trip, stopover }, noon)).toBe(
+      'This gets there 35 min late. The plan below is on time.',
     );
   });
 
   test('says so if none is', () => {
     expect(explain(arriving('B', '18:35'), arriving('A', '19:00'))).toBe(
-      'This gets there 35 m late, and no other route is on time.',
+      'This gets there 35 min late, and no other route is on time.',
     );
   });
 });

@@ -163,19 +163,25 @@ function lanesOf(points: Checkpoint[]) {
     ...points.map(({ weather }) => Math.max(weather.rain_in_per_hr, weather.snow_in_per_hr)),
   );
   const heights = points.flatMap(({ elevation_ft }) => elevation_ft ?? []);
+  // A simulated storm says nothing about the land. Then the other lanes share its place.
+  const hasLand = heights.length > 0;
   const wind: Lane = {
     top: 8,
-    bottom: 62,
+    bottom: hasLand ? 62 : 80,
     least: 0,
     most: Math.max(40, Math.ceil(gust / 10) * 10),
   };
-  const wet: Lane = { top: 70, bottom: 98, least: 0, most: Math.max(0.5, fall) };
+  const wet: Lane = {
+    top: hasLand ? 70 : 92,
+    bottom: hasLand ? 98 : FLOOR - 4,
+    least: 0,
+    most: Math.max(0.5, fall),
+  };
   const [low, high] = [Math.min(...heights), Math.max(...heights)];
   // Prairie should look like prairie, so the lane never stands for less than 2,000 feet.
-  const land: Lane | null =
-    heights.length > 0
-      ? { top: 106, bottom: FLOOR - 3, least: low, most: Math.max(high, low + 2000) }
-      : null;
+  const land: Lane | null = hasLand
+    ? { top: 106, bottom: FLOOR - 3, least: low, most: Math.max(high, low + 2000) }
+    : null;
   return { wind, wet, land };
 }
 

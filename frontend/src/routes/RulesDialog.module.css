@@ -86,17 +86,30 @@
   font-weight: 600;
 }
 
-.content form button {
-  height: 44px;
-  padding: 0 22px;
-  margin-top: 4px;
-  border: 0;
-  border-radius: var(--radius-small);
-  background: var(--sign);
-  color: var(--sign-ink);
-  font-weight: 700;
+/* Stays in place, so that the way out never scrolls off. */
+.head {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 0 10px;
+  margin-top: -22px;
+  background: var(--paper);
 }
 
-.content form button:hover {
-  background: var(--sign-hover);
+.head button {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  margin-right: -8px;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+}
+
+.head button:hover {
+  background: var(--sunk);
 }

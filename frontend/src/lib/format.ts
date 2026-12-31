@@ -8,11 +8,11 @@ export const formatNumber = (value: number) => wholeNumber.format(value);
 
 export const formatMiles = (miles: number) => `${formatNumber(miles)} mi`;
 
-/** "14 h 5 m", "10 h" or "35 m". */
+/** "14 h 5 m", "10 h" or "35 min", because "35 m" next to miles could mean metres. */
 export function formatDuration(seconds: number): string {
   const total = Math.round(seconds / 60);
   const [hours, minutes] = [Math.floor(total / 60), total % 60];
-  if (hours === 0) return `${minutes} m`;
+  if (hours === 0) return `${minutes} min`;
   return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} m`;
 }
 

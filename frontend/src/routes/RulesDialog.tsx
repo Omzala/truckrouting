@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import type { Ref } from 'react';
 
 import { useRiskRules } from '../api/queries';
@@ -38,7 +39,12 @@ export function RulesDialog({ ref }: { ref: Ref<HTMLDialogElement> }) {
       }}
     >
       <div className={styles.content}>
-        <h2 id="rules-title">How risk is decided</h2>
+        <form method="dialog" className={styles.head}>
+          <h2 id="rules-title">How risk is decided</h2>
+          <button type="submit" aria-label="Close">
+            <X size={20} aria-hidden="true" />
+          </button>
+        </form>
         <p>
           Each checkpoint gets the weather forecast for the moment your truck arrives there. The
           worst of wind, rain and snow sets its level.
@@ -86,9 +92,6 @@ export function RulesDialog({ ref }: { ref: Ref<HTMLDialogElement> }) {
             </div>
           ))}
         </dl>
-        <form method="dialog">
-          <button type="submit">Close</button>
-        </form>
       </div>
     </dialog>
   );

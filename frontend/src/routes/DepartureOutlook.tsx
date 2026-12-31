@@ -113,10 +113,10 @@ function summarize({ departure_outlook: [planned], safer_departure: safer, ...pl
 
 function describeLatest(options: DepartureOption[], deadline: Deadline, zone: string): string {
   const latest = latestOnTime(options, deadline);
-  if (!latest) return 'No departure from now on gets there by your appointment.';
+  if (!latest) return 'At no hour does the safest route make your appointment.';
   // The last hour on the chart is not the last chance, only the end of the chart.
-  if (latest === options.at(-1)) return 'All of them make your appointment.';
-  return `To make your appointment, leave by ${formatDayClock(latest.departure, zone)}.`;
+  if (latest === options.at(-1)) return 'The safest route makes your appointment at any of them.';
+  return `To make your appointment on the safest route, leave by ${formatDayClock(latest.departure, zone)}.`;
 }
 
 function describe(option: DepartureOption, zone: string): string {

@@ -67,6 +67,7 @@
 
 .readout {
   display: flex;
+  min-width: 0;
   min-height: 28px;
   align-items: center;
   justify-content: space-between;
@@ -91,6 +92,7 @@
 
 .truck {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 4px 11px;
   font-size: 0.9375rem;
@@ -101,6 +103,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.truck > :last-child {
+  flex: none;
 }
 
 .reading {
@@ -237,10 +243,21 @@
   white-space: nowrap;
 }
 
+/* The third reading is the least dangerous one, and the first to go when space runs out. */
+@media (max-width: 1600px) {
+  .truck .reading:nth-child(4) {
+    display: none;
+  }
+}
+
 @media (max-width: 1180px) {
   .readout {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .truck {
+    max-width: 100%;
   }
 }
 

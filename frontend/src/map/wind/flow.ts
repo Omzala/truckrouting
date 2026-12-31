@@ -89,9 +89,26 @@ export function windAt(field: WindField, x: number, y: number, hour: number) {
   return weight > 0.25 ? { east: sumEast / weight, south: sumSouth / weight } : null;
 }
 
-/** A spark somewhere in the corridor, at a random moment of its life. */
-export function newSpark(field: WindField, random: () => number = Math.random): Spark {
-  const square = field.cells[Math.floor(random() * field.cells.length)] ?? 0;
+/** The squares of the corridor inside a part of the map, or all of them if none are. */
+export function cellsWithin(
+  field: WindField,
+  view: { from: [number, number]; to: [number, number] },
+) {
+  const inView = field.cells.filter((square) => {
+    const x = field.x + (square % field.columns) * field.step;
+    const y = field.y + Math.floor(square / field.columns) * field.step;
+    return x >= view.from[0] && x <= view.to[0] && y >= view.from[1] && y <= view.to[1];
+  });
+  return inView.length > 0 ? inView : field.cells;
+}
+
+/** A spark somewhere in the given squares, at a random moment of its life. */
+export function newSpark(
+  field: WindField,
+  cells: number[] = field.cells,
+  random: () => number = Math.random,
+): Spark {
+  const square = cells[Math.floor(random() * cells.length)] ?? 0;
   const life = LONGEST_LIFE * (0.5 + random() / 2);
   return {
     x: field.x + ((square % field.columns) + random() - 0.5) * field.step,

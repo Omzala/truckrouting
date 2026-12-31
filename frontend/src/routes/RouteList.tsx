@@ -97,6 +97,11 @@ export function RouteList({ trip, plan, journeys, deadline, selectedId, onSelect
   );
 }
 
+function asSentence(parts: (string | false)[]): string {
+  const text = parts.filter(Boolean).join(', ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 interface TimesProps {
   route: Route;
   plan: TripPlan;
@@ -115,13 +120,11 @@ function RouteTimes({ route, plan, deadline, fastest }: TimesProps) {
         Arrives {formatDayClock(route.arrival, zone)} {formatZone(route.arrival, zone)}
       </span>
       <small>
-        {[
+        {asSentence([
           slack !== undefined && describeSlack(slack),
-          extra >= 60 ? `${formatDuration(extra)} longer than the fastest` : 'Fastest',
+          extra >= 60 ? `${formatDuration(extra)} longer than the fastest` : 'fastest',
           route.rest_seconds > 0 && `with ${formatDuration(route.rest_seconds)} of rest`,
-        ]
-          .filter(Boolean)
-          .join(', ')}
+        ])}
       </small>
     </span>
   );

@@ -18,7 +18,7 @@ test('an appointment is on the clock where the load is delivered', () => {
 
 test.each([
   [4800, '1 h 20 m early'],
-  [-2100, '35 m late'],
+  [-2100, '35 min late'],
   [30, 'Just in time'],
 ])('%i seconds to spare is "%s"', (seconds, text) => {
   expect(describeSlack(seconds)).toBe(text);

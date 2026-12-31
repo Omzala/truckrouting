@@ -11,7 +11,8 @@ import type {
   Map as MapLibreMap,
 } from 'maplibre-gl';
 
-import { drift, newSpark, type Spark, type WindField } from './flow';
+import { toMercator } from '../../lib/geo';
+import { cellsWithin, drift, newSpark, type Spark, type WindField } from './flow';
 
 const STREAKS = 700;
 /** Two triangles, each corner with a place and an opacity. */
@@ -20,6 +21,7 @@ const VALUES = 3;
 const WIDTH_PIXELS = 1.8;
 /** A tab that was in the background must not send every streak across the map at once. */
 const LONGEST_STEP = 0.05;
+const LOOK_AGAIN_MS = 400;
 
 const VERTEX_SHADER = `#version 300 es
 uniform mat4 u_matrix;
@@ -59,6 +61,9 @@ export class WindLayer implements CustomLayerInterface {
   private gpu: Gpu | null = null;
   private field: WindField | null = null;
   private sparks: Spark[] = [];
+  /** Where new streaks start: the squares on screen, looked up again a few times a second. */
+  private cells: number[] = [];
+  private cellsAt = -Infinity;
   private isShown = false;
   private hour = 0;
   private lastFrame = 0;
@@ -84,6 +89,7 @@ export class WindLayer implements CustomLayerInterface {
 
   setField(field: WindField | null): void {
     this.field = field;
+    this.cellsAt = -Infinity;
     this.sparks = field ? Array.from({ length: STREAKS }, () => newSpark(field)) : [];
     this.map?.triggerRepaint();
   }
@@ -103,6 +109,14 @@ export class WindLayer implements CustomLayerInterface {
     const now = performance.now();
     const seconds = this.isStill ? 0 : Math.min(LONGEST_STEP, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
+    if (now - this.cellsAt > LOOK_AGAIN_MS) {
+      const bounds = map.getBounds();
+      this.cells = cellsWithin(field, {
+        from: toMercator([bounds.getWest(), bounds.getNorth()]),
+        to: toMercator([bounds.getEast(), bounds.getSouth()]),
+      });
+      this.cellsAt = now;
+    }
     this.moveStreaks(field, seconds, 512 * 2 ** map.getZoom());
 
     gl.useProgram(gpu.program);
@@ -127,7 +141,7 @@ export class WindLayer implements CustomLayerInterface {
       const wind = drift(spark, field, this.hour, seconds, worldSize);
       const at = i * CORNERS * VALUES;
       if (!wind) {
-        this.sparks[i] = { ...newSpark(field), age: 0 };
+        this.sparks[i] = { ...newSpark(field, this.cells), age: 0 };
         this.vertices.fill(0, at, at + CORNERS * VALUES);
         return;
       }

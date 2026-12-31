@@ -55,6 +55,9 @@ export function explainDeadline(plan: TripPlan, deadline: Deadline): string | nu
   const best = plan.routes.find(({ id }) => id === plan.recommendation.route_id);
   if (!best || deadline.slack(best.arrival) >= 0) return null;
   const late = `This gets there ${describeSlack(deadline.slack(best.arrival))}`;
+  const { stopover } = plan;
+  if (stopover && deadline.slack(stopover.arrival) >= 0)
+    return `${late}. The plan below is on time.`;
   const onTime = plan.routes
     .filter(({ arrival }) => deadline.slack(arrival) >= 0)
     .sort((a, b) => dangerousMiles(a.score) - dangerousMiles(b.score))[0];

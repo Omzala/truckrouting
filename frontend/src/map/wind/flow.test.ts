@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import type { Corridor } from '../../api/types';
-import { buildWind, drift, newSpark, windAt } from './flow';
+import { buildWind, cellsWithin, drift, newSpark, windAt } from './flow';
 
 /** A 3 by 2 grid with one square, the last, outside the corridor. 20 mph everywhere. */
 function corridor(tensOfDegrees: number | null): Corridor {
@@ -46,7 +46,7 @@ test('there is none where nobody knows it', () => {
 test('sparks start inside the corridor and drift with the wind', () => {
   const wind = field(27);
   for (const random of [0, 0.3, 0.6, 0.99]) {
-    const { x, y, age, life } = newSpark(wind, () => random);
+    const { x, y, age, life } = newSpark(wind, undefined, () => random);
     const isInASquare = corridor(27).grid.cells.some(
       (cell) =>
         Math.abs(x - 0.2 - (cell % 3) * 0.01) <= 0.0051 &&
@@ -64,4 +64,11 @@ test('sparks start inside the corridor and drift with the wind', () => {
 test('a spark ends when its time is up', () => {
   const spark = { x: 0.205, y: 0.405, age: 1.95, life: 2 };
   expect(drift(spark, field(27), 0, 0.1, 10_000)).toBeNull();
+});
+
+test('sparks gather in the part of the corridor that is on screen', () => {
+  const wind = field(27);
+  // The grid is 3 squares wide and 2 high. This is its upper right corner.
+  expect(cellsWithin(wind, { from: [0.215, 0.39], to: [0.3, 0.405] })).toEqual([2]);
+  expect(cellsWithin(wind, { from: [0.8, 0.8], to: [0.9, 0.9] })).toEqual([0, 1, 2, 3, 4]);
 });

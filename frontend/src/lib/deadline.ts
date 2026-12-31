@@ -19,7 +19,7 @@ export function readDeadline(deliverBy: string | null, timeZone: string): Deadli
   };
 }
 
-/** "1 h 20 m early" or "35 m late" */
+/** "1 h 20 m early" or "35 min late" */
 export function describeSlack(seconds: number): string {
   if (Math.abs(seconds) < 60) return 'Just in time';
   return `${formatDuration(Math.abs(seconds))} ${seconds > 0 ? 'early' : 'late'}`;

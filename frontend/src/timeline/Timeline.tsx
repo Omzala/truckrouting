@@ -1,7 +1,7 @@
 import { ChartLine, MoonStar, Navigation, Pause, Play } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
 
-import type { TripPlan } from '../api/types';
+import type { Checkpoint, TripPlan } from '../api/types';
 import {
   describeWeather,
   formatDayClock,
@@ -10,7 +10,7 @@ import {
   formatZone,
 } from '../lib/format';
 import { checkpointAt, timeBlocks, truckAt, type Journey } from '../lib/journey';
-import { RISK_LABELS } from '../lib/risk';
+import { RISK_LABELS, RISK_LEVELS } from '../lib/risk';
 import { NARROW, useMedia } from '../lib/useMedia';
 import { ConditionIcon } from '../routes/ConditionIcon';
 import { RiskChip } from '../routes/RiskChip';
@@ -115,7 +115,7 @@ export function Readout({ plan, journey }: { plan: TripPlan; journey: Journey })
           </span>
           {truck.state === 'driving' && (
             <>
-              {describeWeather(checkpoint.weather).map(({ kind, text }) => (
+              {worstFirst(checkpoint).map(({ kind, text }) => (
                 <span key={kind} className={styles.reading}>
                   <ConditionIcon kind={kind} /> {text}
                 </span>
@@ -128,6 +128,12 @@ export function Readout({ plan, journey }: { plan: TripPlan; journey: Journey })
     </div>
   );
 }
+
+/** What the weather is like there, starting with what makes it dangerous. */
+const worstFirst = ({ weather, risk }: Checkpoint) =>
+  describeWeather(weather).sort(
+    (a, b) => RISK_LEVELS.indexOf(risk[b.kind]) - RISK_LEVELS.indexOf(risk[a.kind]),
+  );
 
 export function Track({ plan, journey }: { plan: TripPlan; journey: Journey }) {
   const input = useRef<HTMLInputElement>(null);

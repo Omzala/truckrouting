@@ -117,6 +117,8 @@ export class TripMapController {
     this.map = new MapLibreMap({
       container,
       style: basemap(theme),
+      // Phones have three pixels to a point. The third is work for the battery that nobody sees.
+      pixelRatio: Math.min(devicePixelRatio, 2),
       bounds: LOWER_48,
       fitBoundsOptions: { padding: 20 },
       attributionControl: false,

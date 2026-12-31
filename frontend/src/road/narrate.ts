@@ -9,7 +9,7 @@ const SPOKEN: [RegExp, string][] = [
   [/(\d)°F/g, '$1 degrees'],
   [/\b1 h\b/g, '1 hour'],
   [/(\d) h\b/g, '$1 hours'],
-  [/(\d) m\b/g, '$1 minutes'],
+  [/(\d) (m|min)\b/g, '$1 minutes'],
   [/\bNWS\b/g, 'National Weather Service,'],
   [/\bNear\b/g, 'near'],
 ];
