@@ -23,6 +23,7 @@ PARALLEL_REQUESTS = 12
 
 _MPH_PER_MPS = 2.236936
 _INCHES_PER_MM = 1 / 25.4
+_FEET_PER_METER = 3.28084
 # Fresh snow is about seven times as deep as the water in it. Open-Meteo uses the same ratio.
 _SNOW_DEPTH_PER_WATER = 7
 _SNOW_BELOW_C = 1.0
@@ -45,15 +46,19 @@ class MetNorway:
             "/weatherapi/locationforecast/2.0/compact",
             {"lat": round(place.lat, 2), "lon": round(place.lon, 2)},
         )
-        return _parse(answer["properties"]["timeseries"], start, end)
+        *_, meters = answer["geometry"]["coordinates"]
+        return _parse(answer["properties"]["timeseries"], start, end, meters * _FEET_PER_METER)
 
 
-def _parse(series: list[dict[str, Any]], start: datetime, end: datetime) -> Forecast:
+def _parse(
+    series: list[dict[str, Any]], start: datetime, end: datetime, elevation_ft: float
+) -> Forecast:
     times = [datetime.fromisoformat(entry["time"]) for entry in series]
     if end > times[-1]:
         raise UpstreamError("MET Norway does not forecast that far ahead")
 
     winds, temperatures, rains, snows = [], [], [], []
+    directions, clouds, thunder = [], [], []
     for offset in range((end - start) // HOUR + 1):
         # The forecast begins at the current hour. Earlier hours only pad the start.
         hour = max(start + offset * HOUR, times[0])
@@ -67,6 +72,13 @@ def _parse(series: list[dict[str, Any]], start: datetime, end: datetime) -> Fore
         rains.append(0.0 if is_snow else water)
         snows.append(water * _SNOW_DEPTH_PER_WATER if is_snow else 0.0)
 
+        # Directions wrap around at north, so they are taken as they are and not interpolated.
+        data = series[bisect_right(times, hour) - 1]["data"]
+        details = data["instant"]["details"]
+        directions.append(details.get("wind_from_direction"))
+        clouds.append(details.get("cloud_area_fraction"))
+        thunder.append("thunder" in _symbol(data))
+
     return Forecast(
         start=start,
         wind_mph=winds,
@@ -74,7 +86,19 @@ def _parse(series: list[dict[str, Any]], start: datetime, end: datetime) -> Fore
         rain_in_per_hr=rains,
         snow_in_per_hr=snows,
         temperature_f=temperatures,
+        wind_from=directions,
+        cloud_percent=clouds,
+        has_thunder=thunder,
+        elevation_ft=elevation_ft,
     )
+
+
+def _symbol(data: dict[str, Any]) -> str:
+    """The weather in a word, such as "heavyrainandthunder". Not in the last hours of a forecast."""
+    for period in ("next_1_hours", "next_6_hours"):
+        if period in data:
+            return str(data[period].get("summary", {}).get("symbol_code", ""))
+    return ""
 
 
 def _reading(

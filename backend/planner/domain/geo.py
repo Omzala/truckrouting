@@ -121,6 +121,16 @@ class Path:
         return Path(tuple(self.points[i] for i in order), tuple(self.mileposts[i] for i in order))
 
 
+def heading_at(path: Path, mile: float) -> float:
+    """Compass direction of a road around `mile`, looking ahead.
+
+    Measured over two miles, so that one bend or an exit ramp does not decide it.
+    """
+    span = min(2.0, path.length)
+    start = min(max(mile - span / 2, 0.0), path.length - span)
+    return bearing_degrees(path.at(start), path.at(start + span))
+
+
 def _significant(
     flat: Sequence[tuple[float, float]], first: int, last: int, tolerance: float
 ) -> set[int]:

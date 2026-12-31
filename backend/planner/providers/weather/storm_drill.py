@@ -11,12 +11,20 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from planner.domain.geo import MILES_PER_DEGREE_LAT, Coordinate, distance_miles, travel
+from planner.domain.geo import (
+    MILES_PER_DEGREE_LAT,
+    Coordinate,
+    bearing_degrees,
+    distance_miles,
+    travel,
+)
 from planner.domain.weather import HOUR, Forecast
 
 # How far the storm moves in an hour, as a share of its own radius: 22 miles for the largest one.
 _DRIFT = 0.2
 _DRIFT_BEARING = 75  # winter storms in North America usually track east-north-east
+# From the direction outwards from the storm to the one its wind comes from, seen from above.
+_WIND_ANGLE = 70
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,11 +57,14 @@ class StormDrill:
         on_the_hour: Sequence[Coordinate],
         in_the_hour_before: Sequence[Coordinate],
     ) -> Forecast:
-        winds, temperatures = [], []
+        winds, temperatures, directions, visibilities = [], [], [], []
         for centre in on_the_hour:
             strength, cold = self._strength(place, centre), self._cold(place, centre)
             winds.append(9 + 45 * strength)
             temperatures.append(44 - 20 * strength * cold - 6 * cold)
+            # North of the equator, wind turns anticlockwise around a storm and a little inwards.
+            directions.append((bearing_degrees(centre, place) + _WIND_ANGLE) % 360)
+            visibilities.append(max(0.1, 10 * (1 - strength * cold) ** 3))
 
         rains, snows = [], []
         for centre in in_the_hour_before:
@@ -69,6 +80,9 @@ class StormDrill:
             rain_in_per_hr=rains,
             snow_in_per_hr=snows,
             temperature_f=temperatures,
+            wind_from=directions,
+            visibility_miles=visibilities,
+            cloud_percent=[100.0] * len(winds),
         )
 
     def _strength(self, place: Coordinate, centre: Coordinate) -> float:

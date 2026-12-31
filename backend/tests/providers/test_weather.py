@@ -77,7 +77,10 @@ def test_open_meteo_refusals_are_upstream_errors(open_meteo, upstream, answer):
 
 def respond_with(upstream, entries):
     upstream.get("https://met-norway.test/weatherapi/locationforecast/2.0/compact").respond(
-        json={"properties": {"timeseries": entries}}
+        json={
+            "geometry": {"type": "Point", "coordinates": [-100.0, 41.0, 800]},
+            "properties": {"timeseries": entries},
+        }
     )
 
 
@@ -150,3 +153,52 @@ def test_storm_drill_keeps_its_snow_and_wind_together():
     windiest = max(range(len(now)), key=lambda i: now[i].wind_mph)
     wettest = max(range(len(now)), key=lambda i: now[i].snow_in_per_hr + now[i].rain_in_per_hr)
     assert abs(windiest - wettest) * 2 <= 4  # miles apart
+
+
+def test_open_meteo_reads_what_the_road_makes_of_the_weather(open_meteo, upstream):
+    """None of this decides the risk level, but a side wind and a whiteout are worth a warning."""
+    place = fakes.open_meteo_place(NOON, 6)
+    place["hourly"] |= {
+        "wind_direction_10m": [350, 10, 20, 30, 40, 50],
+        "visibility": [None, 2640, 5280, 5280, 5280, 5280],
+        "cloud_cover": [0, 40, 100, 100, 100, 100],
+        "weather_code": [0, 96, None, 3, 3, 3],
+    }
+    place["elevation"] = 1000
+    upstream.get(FORECAST).respond(json=place)
+    (forecast,) = open_meteo.fetch([HERE], NOON, NOON + hours(5))
+    now, soon = forecast.at(NOON), forecast.at(NOON + hours(1))
+    assert (now.wind_from, now.visibility_miles, now.has_thunder) == (350, None, False)
+    assert (soon.wind_from, soon.visibility_miles, soon.has_thunder) == (10, 0.5, True)
+    assert soon.cloud_percent == 40
+    assert forecast.at(NOON + hours(2)).has_thunder is False
+    assert round(forecast.elevation_ft) == 3281
+
+
+def test_met_norway_reads_wind_direction_cloud_thunder_and_height(met_norway, upstream):
+    entries = [
+        fakes.met_norway_entry(NOON + hours(h), wind_mps=5, celsius=8, millimetres=0)
+        for h in range(4)
+    ]
+    entries[1]["data"]["instant"]["details"] |= {
+        "wind_from_direction": 200.5,
+        "cloud_area_fraction": 12.5,
+    }
+    entries[1]["data"]["next_1_hours"]["summary"] = {"symbol_code": "heavyrainandthunder"}
+    respond_with(upstream, entries)
+    (forecast,) = met_norway.fetch([HERE], NOON, NOON + hours(3))
+    now, later = forecast.at(NOON), forecast.at(NOON + hours(1))
+    assert (now.wind_from, now.cloud_percent, now.has_thunder) == (None, None, False)
+    assert (later.wind_from, later.cloud_percent, later.has_thunder) == (200.5, 12.5, True)
+    assert later.visibility_miles is None  # not in this forecast
+    assert round(forecast.elevation_ft) == 2625
+
+
+def test_storm_drill_turns_the_wind_around_its_centre():
+    """Anticlockwise and inwards: an east wind to its north, and a west wind to its south."""
+    storm = StormDrill(centre=HERE, peak=NOON, radius_miles=80)
+    north, south = (travel(HERE, bearing, 60) for bearing in (0, 180))
+    from_north, from_south = storm.fetch([north, south], NOON, NOON + hours(1))
+    assert from_north.wind_from[0] == pytest.approx(70)
+    assert from_south.wind_from[0] == pytest.approx(250)
+    assert from_north.visibility_miles[0] < 5 < from_south.visibility_miles[0]
