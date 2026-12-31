@@ -48,4 +48,8 @@ test('the last trips are offered again, and can be forgotten', async ({ app }) =
   await app.goto('/');
   await forget.click();
   await expect(forget).toBeHidden();
+  // Not only the entry in the list, but the forecast as well.
+  const kept = () =>
+    app.evaluate(async () => (await (await caches.open('haulcast-trips')).keys()).length);
+  await expect.poll(kept).toBe(0);
 });
