@@ -11,6 +11,7 @@ import { toLocalTime } from '../lib/localTime';
 import { CheckpointList } from './CheckpointList';
 import { CompareTable } from './CompareTable';
 import { DepartureOutlook } from './DepartureOutlook';
+import { KeptNotice, type KeptPlan } from './KeptNotice';
 import { RouteList } from './RouteList';
 import { StopoverCard } from './StopoverCard';
 import { panelId, tabId } from './Tabs';
@@ -27,6 +28,9 @@ interface Props {
   deadline: Deadline | null;
   /** What the forecast has changed since the driver last looked at this trip. */
   change: string | null;
+  /** Set if this plan is the one from last time. */
+  kept: KeptPlan | null;
+  onCheckAgain: () => Promise<void>;
   isPlanning: boolean;
   isOutdated: boolean;
   onPlan: (trip: TripRequest) => void;
@@ -36,7 +40,7 @@ interface Props {
 
 /** Everything about a planned trip, on three tabs. */
 export function TripResults(props: Props) {
-  const { trip, plan, journey, events, warnings, isOutdated, change } = props;
+  const { trip, plan, journey, events, warnings, isOutdated, change, kept } = props;
   const tab = useView((view) => view.tab);
   const { hover, setRiding } = useView.getState();
   const pointed = useShownCheckpoint();
@@ -60,6 +64,7 @@ export function TripResults(props: Props) {
         </p>
       )}
       {change && <p className={styles.change}>{change}</p>}
+      {kept && <KeptNotice plan={plan} kept={kept} onCheckAgain={props.onCheckAgain} />}
 
       <div role="tabpanel" id={panelId(tab)} aria-labelledby={tabId(tab)} className={styles.panel}>
         {tab === 'routes' && <Routes {...props} />}
@@ -111,8 +116,10 @@ export function TripResults(props: Props) {
   );
 }
 
-function Routes({ trip, plan, journeys, journey, deadline, isPlanning, onPlan }: Props) {
+function Routes({ trip, plan, journeys, journey, deadline, kept, isPlanning, onPlan }: Props) {
   const { chooseRoute } = useView.getState();
+  // A plan from last time can't offer another one: that takes a new forecast.
+  const isFresh = kept === null;
   const selectedId = journey.route.id;
   return (
     <>
@@ -124,26 +131,30 @@ function Routes({ trip, plan, journeys, journey, deadline, isPlanning, onPlan }:
         selectedId={selectedId}
         onSelect={chooseRoute}
         aside={
-          <StopoverCard
-            plan={plan}
-            stop={trip.stop}
-            deadline={deadline}
-            isPlanning={isPlanning}
-            onChange={(stop) => {
-              onPlan(stoppingAt(trip, stop));
-            }}
-          />
+          isFresh && (
+            <StopoverCard
+              plan={plan}
+              stop={trip.stop}
+              deadline={deadline}
+              isPlanning={isPlanning}
+              onChange={(stop) => {
+                onPlan(stoppingAt(trip, stop));
+              }}
+            />
+          )
         }
       />
-      <DepartureOutlook
-        key={plan.corridor_token}
-        plan={plan}
-        deadline={deadline}
-        isPlanning={isPlanning}
-        onLeaveAt={(departure) => {
-          onPlan(leavingAt(trip, toLocalTime(new Date(departure), trip.origin.timezone)));
-        }}
-      />
+      {isFresh && (
+        <DepartureOutlook
+          key={plan.corridor_token}
+          plan={plan}
+          deadline={deadline}
+          isPlanning={isPlanning}
+          onLeaveAt={(departure) => {
+            onPlan(leavingAt(trip, toLocalTime(new Date(departure), trip.origin.timezone)));
+          }}
+        />
+      )}
       <CompareTable plan={plan} selectedId={selectedId} onSelect={chooseRoute} />
     </>
   );

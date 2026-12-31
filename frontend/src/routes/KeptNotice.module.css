@@ -1,0 +1,39 @@
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: var(--radius-small);
+  background: var(--sunk);
+  gap: 10px;
+}
+
+.notice svg {
+  flex: none;
+}
+
+.notice p {
+  flex: 1 1 220px;
+  line-height: 1.35;
+}
+
+.notice button {
+  display: flex;
+  height: 40px;
+  align-items: center;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: var(--sign);
+  color: var(--sign-ink);
+  font-weight: 700;
+  gap: 8px;
+}
+
+.notice button:hover:enabled {
+  background: var(--sign-hover);
+}
+
+.notice button:disabled {
+  opacity: 0.75;
+}

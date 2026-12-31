@@ -77,6 +77,31 @@ export function truckAt({ points, distances, knots }: Journey, seconds: number):
   };
 }
 
+/**
+ * What a driver has done since their last ten hours off, some way into a trip. `before` is what they
+ * had done when it began.
+ */
+export function shiftAt(
+  { route }: Journey,
+  seconds: number,
+  before: { drivenHours: number; waitedHours: number },
+) {
+  const begun = route.rests.filter(({ starts_after_seconds }) => starts_after_seconds < seconds);
+  const night = begun.findLast(({ kind }) => kind === 'off_duty');
+  // Someone who breaks off their night has not had one, but has not driven since it began either.
+  const isRested = night && night.starts_after_seconds + night.seconds <= seconds;
+  const now = night && !isRested ? night.starts_after_seconds : seconds;
+  const since = isRested ? night.starts_after_seconds + night.seconds : 0;
+  const waited = begun
+    .filter(({ starts_after_seconds: start }) => start >= since && start < now)
+    .reduce((sum, rest) => sum + Math.min(rest.seconds, now - rest.starts_after_seconds), 0);
+  const start = isRested ? { drivenHours: 0, waitedHours: 0 } : before;
+  return {
+    drivenHours: start.drivenHours + (now - since - waited) / 3600,
+    waitedHours: start.waitedHours + waited / 3600,
+  };
+}
+
 /** Where on the route someone is, from their position on Earth. */
 export function placeOnRoute({ points, distances, knots, route }: Journey, position: LonLat) {
   const [x, y] = toMercator(position);

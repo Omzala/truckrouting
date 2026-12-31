@@ -36,6 +36,10 @@
   white-space: nowrap;
 }
 
+.open span:nth-child(2)::first-letter {
+  text-transform: uppercase;
+}
+
 .open span:nth-child(2) {
   color: var(--ink-soft);
   font-size: 0.875rem;

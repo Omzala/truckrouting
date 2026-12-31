@@ -6,6 +6,7 @@ import {
   checkpointAt,
   headingAt,
   placeOnRoute,
+  shiftAt,
   timeBlocks,
   truckAt,
 } from './journey';
@@ -74,4 +75,29 @@ describe('finding a driver on the route', () => {
 
 test('the road points east all the way', () => {
   for (const mile of [0, 100, 199, 200]) expect(headingAt(journey, mile)).toBeCloseTo(90, 6);
+});
+
+describe('the shift of a driver on the way', () => {
+  const RESTED = { drivenHours: 0, waitedHours: 0 };
+  const hours = (count: number) => count * 3600;
+
+  test('is what they drove and waited, on top of what they had done before', () => {
+    const journey = buildJourney(sampleRoute()); // an hour of rest from hour 2 to 3
+    expect(shiftAt(journey, hours(1.5), RESTED)).toEqual({ drivenHours: 1.5, waitedHours: 0 });
+    expect(shiftAt(journey, hours(2.5), RESTED)).toEqual({ drivenHours: 2, waitedHours: 0.5 });
+    expect(shiftAt(journey, hours(4), { drivenHours: 5, waitedHours: 1 })).toEqual({
+      drivenHours: 8,
+      waitedHours: 2,
+    });
+  });
+
+  test('starts anew after ten hours off, and not before they are over', () => {
+    const [rest] = sampleRoute().rests;
+    if (!rest) throw new Error('the sample has a rest');
+    const night = { ...rest, kind: 'off_duty' as const, seconds: hours(10) };
+    const journey = buildJourney(sampleRoute({ rests: [night] }));
+    const before = { drivenHours: 6, waitedHours: 0 };
+    expect(shiftAt(journey, hours(8), before)).toEqual({ drivenHours: 8, waitedHours: 0 });
+    expect(shiftAt(journey, hours(13), before)).toEqual({ drivenHours: 1, waitedHours: 0 });
+  });
 });

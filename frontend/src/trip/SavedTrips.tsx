@@ -2,7 +2,7 @@ import { X } from 'lucide-react';
 
 import { formatNumber } from '../lib/format';
 import { RiskChip } from '../routes/RiskChip';
-import { useSavedTrips } from './savedTrips';
+import { isUnderWay, useSavedTrips } from './savedTrips';
 import styles from './SavedTrips.module.css';
 import { nextQuarterHour, toLocalTime } from '../lib/localTime';
 import { fromShareHash, leavingAt, type TripRequest } from './tripRequest';
@@ -25,12 +25,13 @@ export function SavedTrips({ onOpen }: { onOpen: (trip: TripRequest) => void }) 
                 type="button"
                 className={styles.open}
                 onClick={() => {
-                  onOpen(stillAhead(trip));
+                  onOpen(isUnderWay(trip, verdict) ? trip : stillAhead(trip));
                 }}
               >
                 <strong>{name}</strong>
                 <span>
-                  Route {verdict.routeId}, {formatNumber(trip.loadLb)} lb
+                  {isUnderWay(trip, verdict) && 'On the way, '}
+                  route {verdict.routeId}, {formatNumber(trip.loadLb)} lb
                 </span>
                 <RiskChip level={verdict.worst} />
               </button>

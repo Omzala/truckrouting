@@ -6,7 +6,10 @@
 
 import { create } from 'zustand';
 
+import { discard } from '../api/kept';
+import { keptId } from '../api/queries';
 import type { Score, TripPlan } from '../api/types';
+import { fromLocalTime } from '../lib/localTime';
 import { RISK_LEVELS, type RiskLevel } from '../lib/risk';
 import { fromShareHash, toShareHash, type TripRequest } from './tripRequest';
 
@@ -18,6 +21,8 @@ export interface Verdict {
   worst: RiskLevel;
   dangerousMiles: number;
   checkedAt: string;
+  /** When the slowest of the routes arrives. Until then, the driver may be on the way. */
+  endsAt?: string;
 }
 
 export interface SavedTrip {
@@ -48,6 +53,8 @@ export const useSavedTrips = create<Store>()((set, get) => ({
     set({ trips, change: before ? describeChange(before, verdict) : null });
   },
   forget: (hash) => {
+    const id = keptId(fromShareHash(hash));
+    if (id !== null) void discard(id).catch(() => undefined);
     const trips = get().trips.filter((saved) => saved.hash !== hash);
     store(trips);
     set({ trips });
@@ -61,6 +68,7 @@ export function verdictOf(plan: TripPlan): Verdict {
     worst: best?.worst ?? 'low',
     dangerousMiles: best ? dangerousMiles(best.score) : 0,
     checkedAt: new Date().toISOString(),
+    endsAt: plan.routes.map(({ arrival }) => arrival).reduce((a, b) => (a > b ? a : b)),
   };
 }
 
@@ -85,6 +93,12 @@ function isSameJourney(hash: string, trip: TripRequest): boolean {
   return (
     saved?.origin.label === trip.origin.label && saved.destination.label === trip.destination.label
   );
+}
+
+/** Whether a driver has left and not arrived yet, if they took one of the routes. */
+export function isUnderWay(trip: TripRequest, { endsAt }: Verdict, now = new Date()): boolean {
+  const left = fromLocalTime(trip.departure, trip.origin.timezone);
+  return left < now && endsAt !== undefined && now < new Date(endsAt);
 }
 
 function load(): SavedTrip[] {

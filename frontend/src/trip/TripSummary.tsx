@@ -48,6 +48,7 @@ export function TripSummary({ trip, plan, route, deadline, onEdit }: Props) {
             `${formatNumber(plan.load_lb)} lb`,
             height,
             plan.hazmat && 'hazmat',
+            plan.driven_hours > 0 && `${plan.driven_hours} h driven`,
             `every ${plan.interval_miles} mi`,
           ]
             .filter(Boolean)

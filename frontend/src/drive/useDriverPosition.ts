@@ -43,6 +43,34 @@ export function useDriverPosition(isOn: boolean, journey: Journey): DriverPositi
       setPosition({ state: 'waiting' });
     };
   }, [isOn, journey]);
+  useScreenOn(isOn);
 
   return isOn ? position : { state: 'off' };
+}
+
+/** A phone in a holder on the dashboard must not go dark on the way. */
+function useScreenOn(isOn: boolean): void {
+  useEffect(() => {
+    if (!isOn || !('wakeLock' in navigator)) return;
+    let lock: WakeLockSentinel | null = null;
+    let isOver = false;
+    const hold = () => {
+      if (document.visibilityState !== 'visible') return;
+      navigator.wakeLock
+        .request('screen')
+        .then((granted) => {
+          if (isOver) void granted.release();
+          else lock = granted;
+        })
+        .catch(() => undefined); // refused when the battery is low, for example
+    };
+    hold();
+    // The browser lets go of it whenever the driver looks at another app.
+    document.addEventListener('visibilitychange', hold);
+    return () => {
+      isOver = true;
+      document.removeEventListener('visibilitychange', hold);
+      void lock?.release();
+    };
+  }, [isOn]);
 }

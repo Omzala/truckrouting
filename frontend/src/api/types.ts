@@ -159,6 +159,7 @@ export interface TripPlan {
   load_lb: number;
   height_ft: number;
   hazmat: boolean;
+  driven_hours: number;
   interval_miles: number;
   sources: {
     routing: string;

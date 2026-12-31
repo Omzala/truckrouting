@@ -13,6 +13,7 @@ import {
   HEIGHTS,
   INTERVALS,
   MAX_DAYS_AHEAD,
+  MAX_DRIVEN_HOURS,
   toRequest,
   type DraftErrors,
   type TripDraft,
@@ -56,6 +57,7 @@ export function TripForm({
           departure: serverErrors.departure,
           loadLb: serverErrors.load_lb,
           heightFt: serverErrors.height_ft,
+          drivenHours: serverErrors.driven_hours,
           ...checkDraft(draft),
         }
       : {};
@@ -238,6 +240,28 @@ export function TripForm({
             onChange({ restBreaks });
           }}
         />
+        {draft.restBreaks && (
+          <label className={styles.hours}>
+            <span>
+              Driven since your last 10 hours off
+              {errors.drivenHours && <small className={styles.error}>{errors.drivenHours}</small>}
+            </span>
+            <input
+              type="number"
+              inputMode="decimal"
+              min={0}
+              max={MAX_DRIVEN_HOURS}
+              step={0.5}
+              defaultValue={draft.drivenHours}
+              aria-invalid={errors.drivenHours ? true : undefined}
+              onChange={(event) => {
+                // An empty field is a rested driver, and not a mistake.
+                onChange({ drivenHours: Number(event.target.value), waitedHours: 0 });
+              }}
+            />
+            h
+          </label>
+        )}
         <Option
           title="Hazardous materials"
           detail="Keeps you off roads and tunnels that ban placarded loads"

@@ -18,4 +18,9 @@ export default tseslint.config(
     },
   },
   { files: ['*.js'], extends: [tseslint.configs.disableTypeChecked] },
+  {
+    files: ['public/*.js'],
+    extends: [tseslint.configs.disableTypeChecked],
+    languageOptions: { globals: globals.serviceworker },
+  },
 );

@@ -22,11 +22,12 @@ interface Props {
   plan: TripPlan;
   journey: Journey;
   events: RoadEvent[];
+  onCheckAgain: () => Promise<void>;
   onExit: () => void;
 }
 
 /** The trip from the driver's seat: the map follows the truck, and a sign says what comes next. */
-export function RideAlong({ plan, journey, events, onExit }: Props) {
+export function RideAlong({ plan, journey, events, onCheckAgain, onExit }: Props) {
   const isPlaying = useIsPlaying();
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(SPEEDS[0]);
   const [followsMe, setFollowsMe] = useState(false);
@@ -95,9 +96,14 @@ export function RideAlong({ plan, journey, events, onExit }: Props) {
         </div>
         <Track plan={plan} journey={journey} />
         {followsMe && (
-          <p className={styles.position} role="status">
-            {describePosition(position)}
-          </p>
+          <div className={styles.position}>
+            <p role="status">{describePosition(position)}</p>
+            {(position.state === 'on-route' || position.state === 'away') && (
+              <button type="button" onClick={() => void onCheckAgain()}>
+                Check the rest from here
+              </button>
+            )}
+          </div>
         )}
       </section>
     </>

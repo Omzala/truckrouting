@@ -4,9 +4,12 @@ import { ApiError } from './api/client';
 import { useFreightOutlook, useTripPlan, useWarnings } from './api/queries';
 import type { Route } from './api/types';
 import styles from './App.module.css';
+import { whereNow } from './drive/whereNow';
 import { Header } from './Header';
+import { keepApp } from './keepApp';
 import { readDeadline } from './lib/deadline';
-import { buildJourney } from './lib/journey';
+import { buildJourney, shiftAt } from './lib/journey';
+import { nextQuarterHour } from './lib/localTime';
 import { MapBoundary } from './map/MapBoundary';
 import { buildBriefing, countTrouble, type RoadEvent } from './road/briefing';
 import { Tabs } from './routes/Tabs';
@@ -22,6 +25,8 @@ import { TripForm } from './trip/TripForm';
 import {
   emptyDraft,
   fromShareHash,
+  MAX_DRIVEN_HOURS,
+  MAX_SHIFT_HOURS,
   toShareHash,
   type TripDraft,
   type TripRequest,
@@ -55,14 +60,14 @@ export function App() {
   const quickEntry = useRef<HTMLInputElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
 
-  const { preview, plan, isOutdated, error, isPlanning } = useTripPlan(trip);
+  const { preview, plan, kept, isOutdated, error, isPlanning } = useTripPlan(trip);
   const freight = useFreightOutlook(trip === null);
   const journeys = useMemo(() => plan?.routes.map(buildJourney) ?? [], [plan]);
 
   const { chosenRoute, theme, tab, isRiding, chooseRoute, setTab, setRiding } = useView();
   const selectedId = chosenRoute ?? trip?.stop?.routeId ?? plan?.recommendation.route_id ?? '';
   const journey = journeys.find(({ route }) => route.id === selectedId) ?? journeys[0];
-  const warnings = useWarnings(journey?.route.warnings_token);
+  const warnings = useWarnings(trip, journey?.route);
   const events = useMemo(
     () => (journey ? buildBriefing(journey, warnings.data) : []),
     [journey, warnings.data],
@@ -79,9 +84,19 @@ export function App() {
   // Remember every finished plan, except the drills: those say nothing about the real road.
   const change = useSavedTrips((saved) => saved.change);
   const isReal = plan !== undefined && !plan.sources.weather_is_simulated;
+  const isKept = kept !== null;
   useEffect(() => {
-    if (trip && plan && isReal && !isOutdated) useSavedTrips.getState().save(trip, plan);
-  }, [trip, plan, isReal, isOutdated]);
+    if (!trip || !plan || !isReal || isOutdated || isKept) return;
+    useSavedTrips.getState().save(trip, plan);
+    void keepApp().catch(() => undefined); // then it opens without a signal, too
+  }, [trip, plan, isReal, isOutdated, isKept]);
+
+  // A trip that is under way opens at this moment, and not at its start.
+  useEffect(() => {
+    if (!plan || !isKept) return;
+    const hour = (Date.now() - Date.parse(plan.departure)) / 3_600_000;
+    if (hour > 0) clock.set(hour);
+  }, [plan, isKept]);
 
   const submit = (request: TripRequest) => {
     setDraft(request);
@@ -92,6 +107,22 @@ export function App() {
     clock.pause();
     clock.set(0);
     history.replaceState(null, '', toShareHash(request));
+  };
+
+  /** Plans what is left of a trip, from where the driver is by now. */
+  const checkAgain = async () => {
+    if (!trip || !plan || !journey) return;
+    const origin = await whereNow(plan, journey);
+    if (!origin) return;
+    const elapsed = (Date.now() - Date.parse(plan.departure)) / 1000;
+    submit({
+      ...trip,
+      origin,
+      departure: nextQuarterHour(origin.timezone),
+      stop: null,
+      drillDeparture: null,
+      ...roundedUp(shiftAt(journey, Math.max(0, elapsed), trip)),
+    });
   };
 
   const showsForm = isEditing || !plan || error !== null;
@@ -205,7 +236,9 @@ export function App() {
               events={events}
               warnings={warnings}
               deadline={deadline}
-              change={isReal && !isOutdated ? change : null}
+              change={isReal && !isOutdated && !isKept ? change : null}
+              kept={kept}
+              onCheckAgain={checkAgain}
               isPlanning={isPlanning}
               isOutdated={isOutdated}
               onPlan={submit}
@@ -233,6 +266,7 @@ export function App() {
         <MapBoundary>
           <Suspense fallback={null}>
             <TripMap
+              trip={trip}
               origin={draft.origin}
               destination={draft.destination}
               plan={plan}
@@ -245,6 +279,7 @@ export function App() {
               onOpenCheckpoint={openCheckpoint}
               onPointFreight={setPointedFreight}
               onPlanFreight={planFreight}
+              onCheckAgain={checkAgain}
             />
           </Suspense>
         </MapBoundary>
@@ -252,5 +287,11 @@ export function App() {
     </div>
   );
 }
+
+/** To the next quarter of an hour, because rest that comes too late is worse than too early. */
+const roundedUp = ({ drivenHours, waitedHours }: { drivenHours: number; waitedHours: number }) => ({
+  drivenHours: Math.min(MAX_DRIVEN_HOURS, Math.ceil(drivenHours * 4) / 4),
+  waitedHours: Math.min(MAX_SHIFT_HOURS, Math.ceil(waitedHours * 4) / 4),
+});
 
 const NO_CORRIDORS: never[] = [];

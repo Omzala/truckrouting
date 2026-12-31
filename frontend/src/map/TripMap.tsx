@@ -17,10 +17,12 @@ import { buildField } from './heatmap/field';
 import { MapLegend, type CursorListener } from './MapLegend';
 import styles from './map.module.css';
 import panels from './TripMap.module.css';
+import type { TripRequest } from '../trip/tripRequest';
 import { TripMapController } from './TripMapController';
 import { buildWind } from './wind/flow';
 
 interface Props {
+  trip: TripRequest | null;
   origin: Place | null;
   destination: Place | null;
   plan: TripPlan | undefined;
@@ -35,10 +37,13 @@ interface Props {
   onOpenCheckpoint: (route: Route, index: number) => void;
   onPointFreight: (corridor: string | null) => void;
   onPlanFreight: (corridor: string) => void;
+  /** Plans what is left of the trip, from where the driver is now. */
+  onCheckAgain: () => Promise<void>;
 }
 
 /** The map with everything on it. Hands each change to the controller, which draws it. */
 export default function TripMap({
+  trip,
   origin,
   destination,
   plan,
@@ -51,6 +56,7 @@ export default function TripMap({
   onOpenCheckpoint,
   onPointFreight,
   onPlanFreight,
+  onCheckAgain,
 }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
@@ -150,7 +156,7 @@ export default function TripMap({
     }
   }, [controller, journeys, previewLines, origin, destination]);
 
-  const corridor = useCorridor(plan?.corridor_token);
+  const corridor = useCorridor(trip, plan?.corridor_token);
   const heatmap = useMemo(() => {
     if (!corridor.data || !plan) return null;
     const field = buildField(corridor.data);
@@ -190,6 +196,7 @@ export default function TripMap({
               plan={plan}
               journey={journey}
               events={events}
+              onCheckAgain={onCheckAgain}
               onExit={() => {
                 useView.getState().setRiding(false);
               }}

@@ -32,6 +32,8 @@ const trip: TripRequest = {
   hazmat: true,
   intervalMiles: 10,
   restBreaks: false,
+  drivenHours: 5.5,
+  waitedHours: 1.25,
   stormDrill: true,
   drillDeparture: '2026-12-30T07:00',
   stop: { routeId: 'A', mile: 382.9, hours: 10 },
@@ -109,5 +111,17 @@ describe('a simulated storm stays where it was first placed', () => {
   test('and a real forecast needs no such thing', () => {
     const real = { ...planned, stormDrill: false };
     expect(leavingAt(real, '2026-12-30T18:00').drillDeparture).toBeNull();
+  });
+});
+
+describe('leaving later in the middle of a shift', () => {
+  const tired = { ...trip, departure: '2026-12-30T08:00', drivenHours: 6, waitedHours: 1 };
+
+  test('uses up the shift', () => {
+    expect(leavingAt(tired, '2026-12-30T12:00')).toMatchObject({ drivenHours: 6, waitedHours: 5 });
+  });
+
+  test('starts a new one after ten hours', () => {
+    expect(leavingAt(tired, '2026-12-30T18:00')).toMatchObject({ drivenHours: 0, waitedHours: 0 });
   });
 });

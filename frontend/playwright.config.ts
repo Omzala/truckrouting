@@ -16,8 +16,17 @@ export default defineConfig({
   use: {
     baseURL: API,
     trace: 'on-first-retry',
-    // Draw WebGL in software, since test machines have no graphics card.
-    launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
+    // Requests that pass a service worker can't be replaced by a test. One test turns it on.
+    serviceWorkers: 'block',
+    launchOptions: {
+      args: [
+        // Draw WebGL in software, since test machines have no graphics card.
+        '--use-angle=swiftshader',
+        '--enable-unsafe-swiftshader',
+        // The tests send their own empty tiles. Whatever slips past them stays off a public server.
+        '--host-resolver-rules=MAP tiles.openfreemap.org ~NOTFOUND',
+      ],
+    },
   },
   projects: [
     {

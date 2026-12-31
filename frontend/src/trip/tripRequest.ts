@@ -19,6 +19,11 @@ export const HEIGHTS = [
 ] as const;
 const STANDARD_HEIGHT = 13.5;
 
+/** The limits of a driver's shift in the United States. */
+export const MAX_DRIVEN_HOURS = 11;
+export const MAX_SHIFT_HOURS = 14;
+const NIGHT_HOURS = 10;
+
 /** A stop on one of the routes, to let bad weather pass. */
 export interface TripStop {
   routeId: string;
@@ -38,6 +43,10 @@ export interface TripRequest {
   hazmat: boolean;
   intervalMiles: Interval;
   restBreaks: boolean;
+  /** Hours at the wheel since the last ten hours off, before this trip. */
+  drivenHours: number;
+  /** Other hours since then. They count towards the 14 hours of a shift. */
+  waitedHours: number;
   stormDrill: boolean;
   /**
    * The departure that the simulated storm was first placed for. It stays there when the trip is
@@ -66,6 +75,8 @@ export function emptyDraft(): TripDraft {
     hazmat: false,
     intervalMiles: 25,
     restBreaks: true,
+    drivenHours: 0,
+    waitedHours: 0,
     stormDrill: false,
     drillDeparture: null,
     stop: null,
@@ -83,6 +94,9 @@ export function checkDraft(draft: TripDraft): DraftErrors {
   if (!Number.isInteger(draft.loadLb) || draft.loadLb < 1 || draft.loadLb > MAX_LOAD_LB) {
     errors.loadLb = `Enter a weight from 1 to ${MAX_LOAD_LB.toLocaleString('en-US')} lb.`;
   }
+  if (!(draft.drivenHours >= 0 && draft.drivenHours <= MAX_DRIVEN_HOURS)) {
+    errors.drivenHours = `Enter 0 to ${MAX_DRIVEN_HOURS} hours.`;
+  }
   return errors;
 }
 
@@ -94,7 +108,23 @@ export function toRequest(draft: TripDraft): TripRequest | null {
 
 /** The same trip at another time. A stop was planned for the weather at the old one. */
 export function leavingAt(trip: TripRequest, departure: string): TripRequest {
-  return { ...trip, departure, stop: null, drillDeparture: drillOf(trip) };
+  const waited = (Date.parse(departure) - Date.parse(trip.departure)) / 3_600_000;
+  return {
+    ...trip,
+    departure,
+    stop: null,
+    drillDeparture: drillOf(trip),
+    ...shiftAfter(trip, waited),
+  };
+}
+
+/** Waiting uses up a shift that has begun, until it is long enough to be a night's rest. */
+function shiftAfter({ drivenHours, waitedHours }: TripRequest, hours: number) {
+  if (drivenHours === 0 || hours >= NIGHT_HOURS) return { drivenHours: 0, waitedHours: 0 };
+  return {
+    drivenHours,
+    waitedHours: Math.min(MAX_SHIFT_HOURS, waitedHours + Math.max(0, hours)),
+  };
 }
 
 export function stoppingAt(trip: TripRequest, stop: TripStop | null): TripRequest {
@@ -120,6 +150,8 @@ export function toShareHash(trip: TripRequest): string {
   if (trip.heightFt !== STANDARD_HEIGHT) params.set('height', String(trip.heightFt));
   if (trip.hazmat) params.set('hazmat', 'yes');
   if (!trip.restBreaks) params.set('rest', 'no');
+  if (trip.drivenHours > 0) params.set('driven', String(trip.drivenHours));
+  if (trip.waitedHours > 0) params.set('waited', String(trip.waitedHours));
   if (trip.stormDrill) params.set('storm', trip.drillDeparture ?? 'yes');
   if (trip.stop) params.set('stop', Object.values(trip.stop).join('~'));
   return `#${params.toString()}`;
@@ -141,6 +173,8 @@ export function fromShareHash(hash: string): TripRequest | null {
     hazmat: params.get('hazmat') === 'yes',
     intervalMiles: interval ?? 25,
     restBreaks: params.get('rest') !== 'no',
+    drivenHours: hoursOrZero(params.get('driven'), MAX_DRIVEN_HOURS),
+    waitedHours: hoursOrZero(params.get('waited'), MAX_SHIFT_HOURS),
     stormDrill: storm === 'yes' || timeOrNull(storm) !== null,
     drillDeparture: timeOrNull(storm),
     stop: unpackStop(params.get('stop')),
@@ -148,6 +182,11 @@ export function fromShareHash(hash: string): TripRequest | null {
 }
 
 const timeOrNull = (text: string | null) => (text !== null && isLocalTime(text) ? text : null);
+
+function hoursOrZero(text: string | null, most: number): number {
+  const hours = Number(text);
+  return hours >= 0 && hours <= most ? hours : 0;
+}
 
 const packPlace = (place: Place) =>
   [place.lat, place.lon, place.timezone, place.label].map(String).join('~');
