@@ -220,6 +220,8 @@
 
   .app[data-stage='results'] .scroll {
     order: 3;
+    /* What stands above it: the map, and the tabs with their line. */
+    scroll-margin-top: calc(max(56dvh, 390px) + 49px);
   }
 
   .app[data-riding] .head,

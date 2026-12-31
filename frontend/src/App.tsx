@@ -59,6 +59,7 @@ export function App() {
   const [pointedFreight, setPointedFreight] = useState<string | null>(null);
   const quickEntry = useRef<HTMLInputElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
+  const tabs = useRef<HTMLDivElement>(null);
 
   const { preview, plan, kept, isOutdated, error, isPlanning } = useTripPlan(trip);
   const freight = useFreightOutlook(trip === null);
@@ -127,11 +128,19 @@ export function App() {
   };
 
   const showsForm = isEditing || !plan || error !== null;
-  // Another trip or tab starts at its top, wherever the last one was left.
+  // Another trip starts at the top of the page, and another tab at the top of its own content. On a
+  // desktop that content scrolls by itself. On a phone the page does, under the map and the tabs.
   useEffect(() => {
     scroll.current?.scrollTo(0, 0);
-    if (scroll.current && scroll.current.getBoundingClientRect().top < 0) window.scrollTo(0, 0);
-  }, [showsForm, trip, tab]);
+    window.scrollTo(0, 0);
+  }, [showsForm, trip]);
+  useEffect(() => {
+    const [bar, content] = [tabs.current, scroll.current];
+    if (!bar || !content) return;
+    content.scrollTo(0, 0);
+    const isCovered = content.getBoundingClientRect().top < bar.getBoundingClientRect().bottom - 1;
+    if (isCovered) content.scrollIntoView();
+  }, [tab]);
 
   const isStart = trip === null;
   const board = isStart ? freight.data : undefined;
@@ -168,7 +177,7 @@ export function App() {
           )}
         </div>
         {!showsForm && (
-          <div className={styles.tabs} data-print="hide">
+          <div className={styles.tabs} data-print="hide" ref={tabs}>
             <Tabs
               tabs={[
                 { id: 'routes', name: 'Routes' },
