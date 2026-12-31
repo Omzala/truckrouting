@@ -53,3 +53,14 @@ def test_offers_the_last_places_to_park_before_the_hours_run_out(limit, expected
     stops = [stop(mile) for mile in (10, 60, 80, 95, 101)]
     found = last_stops_before(stops, limit, within=40, count=2)
     assert [s.mile for s in found if s.mile != 10] == expected
+
+
+def test_a_place_that_the_map_has_twice_is_offered_once():
+    pilot = TruckStop("Pilot Travel Center", StopKind.TRUCK_STOP, OGALLALA)
+    stops = [
+        RoadsideStop(40, 0.2, pilot),
+        RoadsideStop(80, 0.2, pilot),
+        RoadsideStop(80.5, 0.4, pilot),
+    ]
+    found = last_stops_before(stops, 100, within=70, count=3)
+    assert [s.mile for s in found] == [80.5, 40]  # the next one of the chain is another place

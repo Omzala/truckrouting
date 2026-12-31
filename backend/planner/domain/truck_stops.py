@@ -23,6 +23,8 @@ REACH_MILES = 2.0
 # How finely the road is walked when looking for stops beside it.
 _STEP_MILES = 0.5
 _SQUARES_PER_DEGREE = 20
+# Two stops of one chain are never this close to each other.
+_SAME_PLACE_MILES = 1.5
 
 # "Westbound", "I-20 West" or "WB", but not "West Virginia". A highway that is signed west can run
 # south for a while, so only a road that heads the other way is ruled out.
@@ -88,9 +90,19 @@ def last_stops_before(
 ) -> list[RoadsideStop]:
     """The last places to park before `mile`, closest first.
 
-    Never after it: a driver whose hours run out at `mile` may not drive on to a better one.
+    Never after it: a driver whose hours run out at `mile` may not drive on to a better one. A place
+    that the map data has twice, such as a fuel island and its shop, is listed once.
     """
-    return [s for s in reversed(stops) if mile - within <= s.mile <= mile][:count]
+    found: list[RoadsideStop] = []
+    for stop in reversed(stops):
+        is_in_reach = mile - within <= stop.mile <= mile
+        if is_in_reach and not any(_is_same_place(stop, other) for other in found):
+            found.append(stop)
+    return found[:count]
+
+
+def _is_same_place(a: RoadsideStop, b: RoadsideStop) -> bool:
+    return a.stop.name == b.stop.name and abs(a.mile - b.mile) < _SAME_PLACE_MILES
 
 
 def _around(place: Coordinate) -> list[TruckStop]:
