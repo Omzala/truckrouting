@@ -28,6 +28,9 @@ def test_names_a_recognisable_town(where, expected):
         ("st louis", "St. Louis, MO"),
         ("Saint Louis, MO", "St. Louis, MO"),
         ("ft. worth", "Fort Worth, TX"),
+        ("Billings, MT", "Billings, MT"),  # "mt" is a state here
+        ("billings mt", "Billings, MT"),
+        ("mt vernon, il", "Mount Vernon, IL"),  # and a mount here
         ("quebec", "Québec, QC"),
         ("nogales", "Nogales, AZ"),  # not its much larger neighbour in Mexico
     ],

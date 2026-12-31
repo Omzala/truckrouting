@@ -93,7 +93,7 @@ def find_towns(text: str, limit: int) -> list[PlaceMatch]:
 
     Mexican towns come last, since few of these trips cross the southern border.
     """
-    name, _, region = _plain(text).partition(",")
+    name, _, region = _letters(text).partition(",")
     if not region:
         # The last word might be a state: "dallas tx". If not, it is part of the name: "la jolla".
         start, _, last = name.rpartition(" ")
@@ -105,13 +105,14 @@ def find_towns(text: str, limit: int) -> list[PlaceMatch]:
 def _starting_with(name: str, region: str, limit: int) -> list[PlaceMatch]:
     if not name:
         return []
+    name = _plain(name)
     matches = [
         (plain == name, town.region != "MX", town.population, town)
         for plain, town in _towns_by_name()
         if plain.startswith(name)
         and (
             town.region.lower().startswith(region)
-            or _plain(region_name(town.region)).startswith(region)
+            or _letters(region_name(town.region)).startswith(region)
         )
     ]
     return [
@@ -120,11 +121,18 @@ def _starting_with(name: str, region: str, limit: int) -> list[PlaceMatch]:
     ]
 
 
-def _plain(text: str) -> str:
-    """Lower case, without accents, full stops or alternative spellings."""
+def _plain(name: str) -> str:
+    """A town's name without accents, full stops or alternative spellings.
+
+    Never for a state: "MT" is Montana there, and not a mount.
+    """
+    return " ".join(_SAME_WORDS.get(word, word) for word in _letters(name).split())
+
+
+def _letters(text: str) -> str:
+    """Lower case, without accents or full stops, and with single spaces."""
     letters = unicodedata.normalize("NFKD", text.lower().replace(".", ""))
-    words = "".join(c for c in letters if not unicodedata.combining(c)).split()
-    return " ".join(_SAME_WORDS.get(word, word) for word in words)
+    return " ".join("".join(c for c in letters if not unicodedata.combining(c)).split())
 
 
 @cache
