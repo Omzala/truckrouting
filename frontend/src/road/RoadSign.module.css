@@ -1,0 +1,90 @@
+.sign {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 9px;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.45);
+}
+
+.sign[data-kind='leave'],
+.sign[data-kind='arrive'] {
+  background: var(--sign);
+  box-shadow:
+    inset 0 0 0 2px var(--sign),
+    inset 0 0 0 3.5px #ffffff,
+    0 1px 4px rgb(0 0 0 / 0.45);
+  color: #ffffff;
+}
+
+.sign[data-kind='rest'] {
+  background: var(--service);
+  box-shadow:
+    inset 0 0 0 2px var(--service),
+    inset 0 0 0 3.5px #ffffff,
+    0 1px 4px rgb(0 0 0 / 0.45);
+  color: #ffffff;
+}
+
+/* A warning sign stands on its corner. The picture on it does not. */
+.sign[data-kind='hazard'] {
+  width: 33px;
+  height: 33px;
+  border-radius: 6px;
+  background: var(--caution);
+  box-shadow:
+    inset 0 0 0 1.5px var(--caution),
+    inset 0 0 0 3px var(--on-caution),
+    0 1px 4px rgb(0 0 0 / 0.45);
+  color: var(--on-caution);
+  rotate: 45deg;
+}
+
+.sign[data-kind='hazard'] svg {
+  width: 18px;
+  rotate: -45deg;
+}
+
+.sign[data-kind='weather'][data-level='moderate'] {
+  background: var(--risk-moderate);
+  color: var(--on-moderate);
+}
+
+.sign[data-kind='weather'][data-level='high'] {
+  background: var(--risk-high);
+  color: var(--on-high);
+}
+
+.sign[data-kind='weather'][data-level='severe'] {
+  background: var(--risk-severe);
+  color: var(--on-severe);
+}
+
+.sign[data-kind='weather'][data-level='no_travel'] {
+  background: var(--risk-no_travel);
+  color: var(--on-no_travel);
+}
+
+.sign[data-kind='warning'] {
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow:
+    inset 0 0 0 4px #b8173a,
+    0 1px 4px rgb(0 0 0 / 0.45);
+  color: #b8173a;
+}
+
+.sign[data-kind='warning'][data-met='false'] {
+  box-shadow: inset 0 0 0 3px var(--line-strong);
+  color: #52615d;
+}
+
+.sign[data-kind='dusk'],
+.sign[data-kind='dawn'],
+.sign[data-kind='clocks'] {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+}

@@ -1,0 +1,227 @@
+.ahead {
+  display: grid;
+  gap: 14px;
+}
+
+/* On screen the panel already says which trip this is. On paper nothing else does. */
+.title {
+  display: none;
+}
+
+.actions {
+  display: grid;
+  gap: 8px;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+}
+
+.actions button {
+  display: flex;
+  height: 42px;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius-small);
+  background: var(--paper);
+  font-weight: 700;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.actions button:hover {
+  background: var(--sunk);
+}
+
+.actions button:first-child {
+  border-color: var(--sign);
+  background: var(--sign);
+  color: var(--sign-ink);
+}
+
+.actions button:first-child:hover {
+  background: var(--sign-hover);
+}
+
+.actions button[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.road {
+  --road-width: 46px;
+
+  display: grid;
+}
+
+.road li {
+  position: relative;
+  display: grid;
+  align-items: start;
+  column-gap: 14px;
+  grid-template-columns: var(--road-width) 1fr;
+}
+
+/* Every event brings its own piece of road, so that the road can turn dark on the way. */
+.lane {
+  position: relative;
+  display: grid;
+  height: 100%;
+  place-items: start center;
+  padding: 12px 0 18px;
+  background: var(--asphalt);
+}
+
+.road li[data-dark] .lane {
+  background: var(--asphalt-night);
+}
+
+.lane::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(50% - 1.5px);
+  width: 3px;
+  background: repeating-linear-gradient(var(--lane-line) 0 14px, transparent 14px 28px);
+  content: '';
+}
+
+.lane > * {
+  position: relative;
+}
+
+.road > li:first-child .lane {
+  border-radius: 14px 14px 0 0;
+}
+
+.road > li:last-child .lane {
+  border-radius: 0 0 14px 14px;
+}
+
+.text {
+  padding: 6px 0 12px;
+}
+
+.text button {
+  display: grid;
+  width: calc(100% + 16px);
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-small);
+  margin: 0 -8px;
+  background: none;
+  gap: 1px;
+  text-align: left;
+}
+
+.text button:hover {
+  background: var(--sunk);
+}
+
+.when {
+  display: flex;
+  justify-content: space-between;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.text strong {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.detail {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+  line-height: 1.38;
+}
+
+/* Where the truck is now, by the clock under the map. */
+.road li[aria-current] .text button {
+  background: var(--sunk);
+  box-shadow: inset 3px 0 0 var(--sign);
+}
+
+.road li[data-kind='dusk'] .lane,
+.road li[data-kind='dawn'] .lane,
+.road li[data-kind='clocks'] .lane {
+  padding: 8px 0;
+}
+
+.road li[data-kind='dusk'] .text,
+.road li[data-kind='dawn'] .text,
+.road li[data-kind='clocks'] .text {
+  padding: 0 0 4px;
+}
+
+.road li[data-kind='dusk'] strong,
+.road li[data-kind='dawn'] strong,
+.road li[data-kind='clocks'] strong {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.parking {
+  display: grid;
+  padding: 8px 12px;
+  border-radius: var(--radius-small);
+  margin-top: 4px;
+  background: color-mix(in srgb, var(--service) 11%, var(--paper));
+  gap: 6px;
+}
+
+.parking li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 0.875rem;
+  column-gap: 10px;
+}
+
+.parking a {
+  color: inherit;
+  font-weight: 700;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+
+.parking span {
+  color: var(--ink-soft);
+}
+
+.note {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+
+@media print {
+  .title {
+    display: grid;
+    gap: 4px;
+  }
+
+  .title h2 {
+    font-size: 1.5rem;
+  }
+
+  .road li {
+    break-inside: avoid;
+  }
+
+  .lane {
+    background: none !important;
+    print-color-adjust: exact;
+  }
+
+  .text {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .road li[aria-current] .text button {
+    background: none;
+    box-shadow: none;
+  }
+}

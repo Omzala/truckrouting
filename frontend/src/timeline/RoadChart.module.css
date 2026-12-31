@@ -1,0 +1,113 @@
+.chart {
+  height: 164px;
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+  cursor: crosshair;
+}
+
+.chart svg {
+  display: block;
+  overflow: visible;
+  font-family: inherit;
+  touch-action: pan-y;
+}
+
+.chart text {
+  fill: var(--ink-soft);
+  font-size: 12px;
+}
+
+.night {
+  fill: var(--night);
+}
+
+.moon {
+  fill: none;
+  stroke: var(--ink-soft);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.land {
+  fill: var(--chart-land);
+}
+
+.gust {
+  fill: color-mix(in srgb, var(--chart-gust) 60%, transparent);
+}
+
+.wind {
+  fill: none;
+  stroke: var(--chart-wind);
+  stroke-linejoin: round;
+  stroke-width: 2.25;
+}
+
+.rain {
+  fill: var(--chart-rain);
+}
+
+.snow {
+  fill: var(--chart-snow);
+}
+
+.rest {
+  stroke: var(--service);
+  stroke-dasharray: 3 3;
+  stroke-width: 2;
+}
+
+.limit line {
+  stroke-dasharray: 2 4;
+  stroke-width: 1.25;
+}
+
+.limit text {
+  font-size: 11px;
+  text-anchor: end;
+}
+
+.limit[data-level='moderate'] line {
+  stroke: var(--risk-moderate);
+}
+
+.limit[data-level='high'] line {
+  stroke: var(--risk-high);
+}
+
+.limit[data-level='severe'] line {
+  stroke: var(--risk-severe);
+}
+
+.limit[data-level='no_travel'] line {
+  stroke: var(--risk-no_travel);
+}
+
+.labels .value {
+  fill: var(--ink);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.chart .tick {
+  text-anchor: middle;
+}
+
+.dot {
+  fill: var(--chart-wind);
+  stroke: var(--paper);
+  stroke-width: 2;
+}
+
+.truck line {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+
+.truck circle {
+  fill: var(--sign);
+  stroke: var(--paper);
+  stroke-width: 2;
+}
