@@ -122,3 +122,11 @@ def test_waiting_before_the_trip_uses_up_a_shift_that_has_begun():
     assert late.rests[0] == Rest(RestKind.OFF_DUTY, 3 * HOUR, 10 * HOUR)  # 5 + 6 + 3 is 14
     assert begun.after_waiting(10 * HOUR) == RESTED  # ten hours are a night's rest
     assert RESTED.after_waiting(6 * HOUR) == RESTED  # a shift begins with driving
+
+
+def test_driving_and_elapsed_are_each_others_opposite():
+    schedule = build_schedule(20 * HOUR, with_rests=True)  # rests after 8, 11 and 19 hours
+    for driven in (0, 3, 8, 8.5, 11, 14, 19, 20):
+        assert schedule.driving(schedule.elapsed(driven * HOUR)) == pytest.approx(driven * HOUR)
+    for elapsed, driven in [(8.25, 8), (11.5, 11), (21.4, 11), (21.5, 11), (22, 11.5), (50, 20)]:
+        assert schedule.driving(elapsed * HOUR) == pytest.approx(driven * HOUR), elapsed

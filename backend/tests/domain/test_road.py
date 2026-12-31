@@ -50,3 +50,12 @@ def test_there_may_be_no_night_at_all():
     trip = route(miles=60)
     timetable = build_timetable(trip, build_schedule(trip.drive_seconds, with_rests=True), 25)
     assert nights(timetable, datetime(2026, 12, 30, 18, tzinfo=UTC), hours=4) == []
+
+
+def test_a_truck_that_leaves_in_the_dark_is_in_it_from_the_start():
+    trip = route(miles=60, start=NEBRASKA)
+    timetable = build_timetable(trip, build_schedule(trip.drive_seconds, with_rests=True), 25)
+    midnight_there = datetime(2026, 12, 30, 6, tzinfo=UTC)
+    (first, *_) = nights(timetable, midnight_there, hours=12)
+    assert first[0] == 0
+    assert 7 * HOUR < first[1] < 8 * HOUR

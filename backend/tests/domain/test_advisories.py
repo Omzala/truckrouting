@@ -43,6 +43,27 @@ def test_the_same_west_wind_matters_only_on_a_road_across_it(heading, expected):
     assert advise(windy, heading, HIGH_SUN) == tuple(expected)
 
 
+@pytest.mark.parametrize(
+    ("wind_from", "heading", "side"),
+    [
+        (315, NORTH, Side.LEFT),
+        (315, EAST, Side.LEFT),
+        (315, SOUTH, Side.RIGHT),
+        (315, WEST, Side.RIGHT),
+        (100, 20, Side.RIGHT),
+        (100, 200, Side.LEFT),
+    ],
+)
+def test_the_side_is_the_one_a_driver_would_point_at(wind_from, heading, side):
+    (advisory,) = advise(replace(CALM, gust_mph=60, wind_from=wind_from), heading, HIGH_SUN)
+    assert advisory.side is side
+
+
+def test_crosswind_starts_at_35_mph():
+    assert hazards(gust_mph=35) == [Hazard.CROSSWIND]
+    assert hazards(gust_mph=34.9) == []
+
+
 def test_crosswind_uses_the_wind_where_gusts_are_unknown():
     assert hazards(wind_mph=36, gust_mph=None) == [Hazard.CROSSWIND]
     assert hazards(wind_mph=36, gust_mph=None, wind_from=None) == []
@@ -73,7 +94,8 @@ def test_thunder_and_cold_fuel():
         (Sun(WEST - 25, 12), 60, True),  # at the edge of every limit
         (Sun(WEST - 26, 5), 20, False),  # beside the road
         (Sun(WEST, 13), 20, False),  # above the visor
-        (Sun(WEST, -1), 20, False),  # already set
+        (Sun(WEST, 0.5), 20, True),  # just above the horizon
+        (Sun(WEST, 0), 20, False),  # already set
         (Sun(EAST, 5), 20, False),  # in the mirrors
         (Sun(WEST, 5), 61, False),  # behind cloud
         (Sun(WEST, 5), None, False),  # nobody knows
@@ -86,3 +108,5 @@ def test_glare_needs_a_low_clear_sun_ahead(sun, cloud, is_blinding):
 def test_glare_works_across_north():
     """359 and 1 degree are two degrees apart, not 358."""
     assert hazards(Sun(1, 5), heading=359, cloud_percent=0) == [Hazard.GLARE]
+    assert hazards(Sun(12, 5), heading=347, cloud_percent=0) == [Hazard.GLARE]  # 25 degrees
+    assert hazards(Sun(13, 5), heading=347, cloud_percent=0) == []

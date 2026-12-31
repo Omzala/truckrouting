@@ -23,6 +23,15 @@ def test_neighbouring_counties_become_one_stretch():
     assert stretch.is_met
 
 
+def test_a_stretch_is_as_grave_as_its_gravest_county_and_begins_with_the_first():
+    mild, grave = warning(-1, 9), warning(-4, 7, severity=Severity.EXTREME)
+    for found in ([[mild], [grave]], [[grave], [mild]]):
+        (stretch,) = warnings_on_route([post(0), post(50)], found)
+        assert stretch.warning.severity is Severity.EXTREME
+        assert stretch.warning.starts == NOON + hours(-4)
+        assert stretch.warning.ends == NOON + hours(9)
+
+
 def test_the_same_warning_further_on_is_another_stretch():
     posts = [post(mile) for mile in (0, 50, 100)]
     found = [[warning(0, 9)], [], [warning(0, 9)]]
