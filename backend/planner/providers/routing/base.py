@@ -10,6 +10,7 @@ from typing import Protocol
 
 from planner.domain.geo import Coordinate
 from planner.domain.routes import Route
+from planner.domain.trucks import Truck
 
 KG_PER_LB = 0.45359237
 # A typical tractor (about 19,000 lb) with an empty 53-foot trailer (about 15,000 lb).
@@ -45,12 +46,12 @@ class RoutingService(Protocol):
     """Whether it keeps trucks off roads they may not use."""
 
     def alternatives(
-        self, origin: Coordinate, destination: Coordinate, load_lb: int
+        self, origin: Coordinate, destination: Coordinate, truck: Truck
     ) -> list[Route]:
         """The best route first, then whatever alternatives the service offers."""
 
     def via(
-        self, origin: Coordinate, waypoint: Waypoint, destination: Coordinate, load_lb: int
+        self, origin: Coordinate, waypoint: Waypoint, destination: Coordinate, truck: Truck
     ) -> Route:
         """The best route that passes through `waypoint`."""
 

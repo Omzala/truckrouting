@@ -8,6 +8,7 @@ from typing import Any
 
 from planner.domain.geo import METERS_PER_MILE, Coordinate, Path, decode_polyline
 from planner.domain.routes import DriveClock, Route
+from planner.domain.trucks import Truck
 from planner.providers.errors import NoRouteError, UpstreamError
 from planner.providers.http import JsonClient
 from planner.providers.routing.base import Waypoint, main_highways, truck_seconds
@@ -24,12 +25,12 @@ class Osrm:
         self._client = client
 
     def alternatives(
-        self, origin: Coordinate, destination: Coordinate, load_lb: int
+        self, origin: Coordinate, destination: Coordinate, truck: Truck
     ) -> list[Route]:
         return self._routes([origin, destination], {"alternatives": 3})
 
     def via(
-        self, origin: Coordinate, waypoint: Waypoint, destination: Coordinate, load_lb: int
+        self, origin: Coordinate, waypoint: Waypoint, destination: Coordinate, truck: Truck
     ) -> Route:
         options = {
             "waypoints": "0;2",  # pass through the middle point without stopping

@@ -1,0 +1,554 @@
+[
+ {
+  "highway": "I-80",
+  "area": "Sierra Nevada",
+  "origin": [
+   "Sacramento, CA",
+   38.582,
+   -121.494
+  ],
+  "destination": [
+   "Salt Lake City, UT",
+   40.761,
+   -111.891
+  ],
+  "lookouts": [
+   [
+    "Colfax, CA",
+    39.101,
+    -120.953
+   ],
+   [
+    "Truckee, CA",
+    39.328,
+    -120.183
+   ],
+   [
+    "Winnemucca, NV",
+    40.973,
+    -117.736
+   ],
+   [
+    "Elko, NV",
+    40.832,
+    -115.763
+   ],
+   [
+    "Grantsville, UT",
+    40.6,
+    -112.464
+   ]
+  ],
+  "miles": 653,
+  "outline": "yppVz|ciAmZpKkFeeAa^ik@euB{|BoNib@keBkbAai@uQsZsp@qg@e`Akm@usA_HiQbOy`@}Dah@aQ{qAhGuRSugAk]kfAfDwSwMyGa^}Gwg@yGaCam@aLmgArEebAtGu_@_a@m_BwMaUq@mw@_Nke@Dc{@_lBiuB{hB_dEg~@ia@so@uyA_~Ac~Aqb@sYo}Cyd@yq@stBigBi_AuoAylCk\\wwAnp@o}@fRs|Afg@}rAlhCcfD~K{mAye@{oAaPa}A`f@}uBiP_dA}_@{x@pAoaBep@mpAywAmtBcOa_Cyf@kg@}d@moAiP_lHpWqlA{@wy@~rBy~Dz}@_~@d[sb@bBmqAhHudOoXu}Amb@iy@fg@ilA|GitA~g@ajCjE_dA{~@s~AxGczC}AsE"
+ },
+ {
+  "highway": "I-80",
+  "area": "Wyoming",
+  "origin": [
+   "Salt Lake City, UT",
+   40.761,
+   -111.891
+  ],
+  "destination": [
+   "Cheyenne, WY",
+   41.14,
+   -104.82
+  ],
+  "lookouts": [
+   [
+    "Evanston, WY",
+    41.268,
+    -110.963
+   ],
+   [
+    "Rock Springs, WY",
+    41.587,
+    -109.203
+   ],
+   [
+    "Rawlins, WY",
+    41.791,
+    -107.239
+   ],
+   [
+    "Laramie, WY",
+    41.311,
+    -105.591
+   ]
+  ],
+  "miles": 442,
+  "outline": "sb{WzjhcAnYlG^ij@oUabCm@{]lSed@yLc[sc@}RuC}Ui]_ImdAf_@cz@sbBqg@}iAchAqx@iFw`A_Hq_BiU{j@hE}{@Rat@io@}aEsq@}nBcv@i~AWqwD}Jug@nWm~@sMmiAae@eaAbGwf@gl@m_CmN}v@p[mlBbJgnF{_BcpPrDiz@gGuhAxc@ytHeKykBvjCy_H~q@_~@zSulAl]eh@dGssAr\\oP`Fur@hVgr@n{@sZpU}fA|Nsu@gJeyEsSsF|BqJ"
+ },
+ {
+  "highway": "I-80",
+  "area": "Midwest",
+  "origin": [
+   "Omaha, NE",
+   41.256,
+   -95.94
+  ],
+  "destination": [
+   "Chicago, IL",
+   41.85,
+   -87.65
+  ],
+  "lookouts": [
+   [
+    "Omaha, NE",
+    41.256,
+    -95.94
+   ],
+   [
+    "Des Moines, IA",
+    41.601,
+    -93.609
+   ],
+   [
+    "Davenport, IA",
+    41.524,
+    -90.578
+   ],
+   [
+    "Joliet, IL",
+    41.525,
+    -88.083
+   ]
+  ],
+  "miles": 470,
+  "outline": "_xdXjypy@dOg}@yMwRwoCiiCkFiiFXu{GdAcaIwN_`@Ei}@_l@ccEib@PaWgpHoE{{HCsmGdDu}GcC}qD`Pq`C~SgvIfQmmA~DkuE~LeJpVgIqDeq@_j@kj@on@im@yXybCgUwg@lGwaB}l@mqCb@i~Aeo@alCmBmy@`BcmE~{@_iCs@mtEcPum@}Wy_A^wpAoAmpAvNh@"
+ },
+ {
+  "highway": "I-70",
+  "area": "Rocky Mountains",
+  "origin": [
+   "Denver, CO",
+   39.739,
+   -104.985
+  ],
+  "destination": [
+   "Grand Junction, CO",
+   39.064,
+   -108.551
+  ],
+  "lookouts": [
+   [
+    "Idaho Springs, CO",
+    39.742,
+    -105.514
+   ],
+   [
+    "Silverthorne, CO",
+    39.632,
+    -106.074
+   ],
+   [
+    "Vail, CO",
+    39.64,
+    -106.374
+   ],
+   [
+    "Glenwood Springs, CO",
+    39.551,
+    -107.325
+   ]
+  ],
+  "miles": 243,
+  "outline": "wcgWxna_AdGpyBzQxPqGzn@yGtoA_MvLb@d[yHhv@i@rn@vRl[hUrToCjsAbl@|~BfjAzn@Xnb@sf@`Ymj@jc@cBzu@dMrVbHbN}Qdx@gJpv@uZba@}DhQ`b@xkAA`u@nBhuA|Q~g@x]|}@jJr~@uJrxBv]phE|XpnAdH`h@lx@jnAbcAhv@d`@Pdd@n]hSlMfPzmAtOb{@"
+ },
+ {
+  "highway": "I-90",
+  "area": "Northern Rockies",
+  "origin": [
+   "Seattle, WA",
+   47.606,
+   -122.332
+  ],
+  "destination": [
+   "Billings, MT",
+   45.783,
+   -108.501
+  ],
+  "lookouts": [
+   [
+    "North Bend, WA",
+    47.496,
+    -121.787
+   ],
+   [
+    "Spokane, WA",
+    47.66,
+    -117.429
+   ],
+   [
+    "Missoula, MT",
+    46.872,
+    -113.994
+   ],
+   [
+    "Butte, MT",
+    46.004,
+    -112.535
+   ],
+   [
+    "Bozeman, MT",
+    45.68,
+    -111.039
+   ]
+  ],
+  "miles": 820,
+  "outline": "}x`\\phtiAxPynArYioCfQ_l@aDkg@|Wsa@vDcg@xh@ugBhB}p@qSsb@fr@k]fl@wy@rCq`@zq@smB{@}oAba@o~@x_Bq~C`N}gDhFi{Dac@}Cy`Aa{AnGakLdAaeGaNkkEm\\av@i_@cn@kmAedE_qAohBuiBoiDeK{}AaKw`@zDuuAe]{iB~IuqBd\\yd@jJwFnEilA[q_@rZ}y@`Scw@?igAg@_v@rRu`A~YurAjBofAbFmw@xTuu@pJoqAp]}pBpX_k@pHmiAhd@oa@h\\ibBpc@mx@biAkh@pEelBgIqT|O{n@qX__AbIqdA~pAqrClMeRsG{j@|w@mlBza@}M`R{|CwGkdBhz@mjCtKkgAd_AuaCru@gFjvDro@``Amv@dB{`AfO_mApd@w[xD{z@xXmpF{ZuyBu@a|B|k@swC|fBqzDnWs|@_Pit@jDmyBdGip@ei@sgA|J}gB_XaWma@sqBoZ{zA`}@e{AbOkxCpOqj@mKm]`Xqd@bh@asCoUoeBelAujGsPl@EW"
+ },
+ {
+  "highway": "I-84",
+  "area": "Columbia Gorge",
+  "origin": [
+   "Portland, OR",
+   45.523,
+   -122.676
+  ],
+  "destination": [
+   "Boise, ID",
+   43.614,
+   -116.203
+  ],
+  "lookouts": [
+   [
+    "Hood River, OR",
+    45.705,
+    -121.521
+   ],
+   [
+    "Pendleton, OR",
+    45.672,
+    -118.789
+   ],
+   [
+    "La Grande, OR",
+    45.325,
+    -118.088
+   ],
+   [
+    "Ontario, OR",
+    44.027,
+    -116.963
+   ]
+  ],
+  "miles": 431,
+  "outline": "{bxZn_{iAcDkYyEooAU{aDa_AkiEm^cw@nBen@eIclBdL{pDhL{m@v^aGnGeVq\\_cAnEecBk_AuhDl_@yvAaDsjAgNycBqp@a~BmXgqEx{@ugJzg@mtCjMwwApo@qp@cH{aBv}@qd@vhA}dA`O{{@~DglA`jAce@b_@e`@pzAeYr_A}~@bdBkEv]ew@tp@ecC`oAmvAfgBuu@p\\wi@b{DarDpkA}_Br|A}k@~bAmhAt@exDkHas@"
+ },
+ {
+  "highway": "I-5",
+  "area": "Siskiyou Pass",
+  "origin": [
+   "Redding, CA",
+   40.587,
+   -122.392
+  ],
+  "destination": [
+   "Portland, OR",
+   45.523,
+   -122.676
+  ],
+  "lookouts": [
+   [
+    "Mount Shasta, CA",
+    41.31,
+    -122.312
+   ],
+   [
+    "Yreka, CA",
+    41.735,
+    -122.634
+   ],
+   [
+    "Ashland, OR",
+    42.195,
+    -122.709
+   ],
+   [
+    "Roseburg, OR",
+    43.217,
+    -123.342
+   ]
+  ],
+  "miles": 421,
+  "outline": "{uwW~muiAr@uSknAyNwx@{E{{@rd@}f@lb@mw@_f@mw@id@_y@i`@iyAbdAe\\`HkKkO}j@kb@wPkr@sv@eTkHaj@{Xgr@ie@`PsfCsaBeqBecAen@sBkfAxTgXqH{_@~_@uk@jH{bM_x@o}@kSk}CbwCqm@dnCw]te@mUzlBSzc@aUdCui@hbA_dAjiDip@`sAcmAjEwkHlAmtB_`@ei@yNky@|Hup@mXq_CguB{WWqjAgOaRmg@a`@o@"
+ },
+ {
+  "highway": "I-40",
+  "area": "High desert",
+  "origin": [
+   "Barstow, CA",
+   34.899,
+   -117.023
+  ],
+  "destination": [
+   "Albuquerque, NM",
+   35.084,
+   -106.651
+  ],
+  "lookouts": [
+   [
+    "Kingman, AZ",
+    35.189,
+    -114.053
+   ],
+   [
+    "Flagstaff, AZ",
+    35.198,
+    -111.651
+   ],
+   [
+    "Winslow, AZ",
+    35.024,
+    -110.697
+   ],
+   [
+    "Gallup, NM",
+    35.528,
+    -108.743
+   ]
+  ],
+  "miles": 674,
+  "outline": "{rhThrlfA~^igB~h@qyG|`@scBZwgGoCy_Dck@_vBeCw`Bcm@urIbVqb@pnAcs@kDcdBeDwgAii@}}@ajDaRauAsn@zXacDhHkkC{RcjAPikA_|@m|ByTsqBdEol@nm@s_ChMwxDeDcgAiXed@jFqqB~Au{Ahk@u`CeYcq@~H{~Ahj@ieCvy@ywH|f@giB|Q}oChTaa@e@{p@se@ml@aQ_zBil@a}AotAgwFwg@ut@mKkhAsiBk}BmSu|@aT}_B`XarB|u@ckChc@o_Dru@aX|z@yp@nw@}uATcgC~KmLzNij@cFiu@tZmf@fIycBwP}z@ia@kxCg[cx@dHmVzCyH"
+ },
+ {
+  "highway": "I-94",
+  "area": "Northern plains",
+  "origin": [
+   "Minneapolis, MN",
+   44.98,
+   -93.264
+  ],
+  "destination": [
+   "Bismarck, ND",
+   46.808,
+   -100.784
+  ],
+  "lookouts": [
+   [
+    "Saint Cloud, MN",
+    45.561,
+    -94.162
+   ],
+   [
+    "Fargo, ND",
+    46.877,
+    -96.79
+   ],
+   [
+    "Jamestown, ND",
+    46.911,
+    -98.708
+   ],
+   [
+    "Bismarck, ND",
+    46.808,
+    -100.784
+   ]
+  ],
+  "miles": 427,
+  "outline": "oomZ~p|w@mk@`LsJxAqFxbAoFn]skAlzA{~@dxC{^lyAot@bwAiX~SkBvbAmu@|}@sg@jzDuH~_Bw_ApkCwd@l}@mLrjDyqAvoD_a@~uAc~@bt@cfAn_Bws@~[i{AhcBunAbg@smCfnD}G~qDkK~T`@jzKmH~N_Qx]pD|mErJzxGLtaInGpqFIraGvGfwFvPzt@s@|gGbLlq@`EpC"
+ },
+ {
+  "highway": "I-35",
+  "area": "Southern plains",
+  "origin": [
+   "Kansas City, MO",
+   39.1,
+   -94.579
+  ],
+  "destination": [
+   "Dallas, TX",
+   32.783,
+   -96.807
+  ],
+  "lookouts": [
+   [
+    "Emporia, KS",
+    38.404,
+    -96.182
+   ],
+   [
+    "Wichita, KS",
+    37.692,
+    -97.338
+   ],
+   [
+    "Oklahoma City, OK",
+    35.468,
+    -97.516
+   ],
+   [
+    "Denton, TX",
+    33.215,
+    -97.133
+   ]
+  ],
+  "miles": 554,
+  "outline": "otzV|fvx@gBbrA?|sAzd@nwCt^dcAyGp|CkMrbB|f@p_AfuAtjBnjAnz@`pDlyCj_D`yCx|CxhEpqA|zA`}@psCve@hjAtt@~Jb|GzGp{IBd{G`Cv{Cjk@biBjDjrBna@txClBd\\fC|lAifAvsA}MheDesAhmBqi@vPiMb|BvSlxCmLzqCkB|g@bP~~ClArhC`A`e@y`Abv@s\\dkAodAdm@kCxb@aSnRed@"
+ },
+ {
+  "highway": "I-10",
+  "area": "Gulf Coast",
+  "origin": [
+   "Houston, TX",
+   29.763,
+   -95.363
+  ],
+  "destination": [
+   "Tallahassee, FL",
+   30.438,
+   -84.281
+  ],
+  "lookouts": [
+   [
+    "Beaumont, TX",
+    30.086,
+    -94.102
+   ],
+   [
+    "Lafayette, LA",
+    30.224,
+    -92.02
+   ],
+   [
+    "Slidell, LA",
+    30.275,
+    -89.781
+   ],
+   [
+    "Mobile, AL",
+    30.694,
+    -88.043
+   ],
+   [
+    "Crestview, FL",
+    30.762,
+    -86.571
+   ]
+  ],
+  "miles": 711,
+  "outline": "yhdQvpey@yCkuBq^_cDeKwmChGgsDsd@wk@kiB_sBgVq@_Jew@mMuWdMizBiQ_wAkZy_As^ugF_EysItHscBsKiyChCejBqb@_jBo|AcgJxG_wAdK{s@y\\imB}Ey`CeAmdHvb@qpBddAooC|Gw`Bwg@oaD{u@w`GqDydC|Ouy@mQ}_Dqs@abCgxAqpBnSqgAdGkpCfe@mlBvJewAlc@k}@d@}`AgS_y@}q@_bA{q@{fCs\\{wG]si@x_@{x@fA_jAge@qfBqFakB|Jo`C{F}xBrhAcrD|J_iC~o@mhBbGe|@jYcy@|KiqAlP}@"
+ },
+ {
+  "highway": "I-90",
+  "area": "Lake Erie snow belt",
+  "origin": [
+   "Cleveland, OH",
+   41.499,
+   -81.695
+  ],
+  "destination": [
+   "Albany, NY",
+   42.653,
+   -73.756
+  ],
+  "lookouts": [
+   [
+    "Erie, PA",
+    42.129,
+    -80.085
+   ],
+   [
+    "Buffalo, NY",
+    42.886,
+    -78.878
+   ],
+   [
+    "Batavia, NY",
+    42.998,
+    -78.188
+   ],
+   [
+    "Syracuse, NY",
+    43.048,
+    -76.147
+   ]
+  ],
+  "miles": 475,
+  "outline": "{oiXjrzp@ui@_iAeVgq@xF_^o\\mj@{Eet@kl@ugB}V}s@aGwbBw`@}`A_gAe_EaAcr@kp@kzCko@k|Ayh@}tAq|@qgA_tByeFsc@s~B}W_b@yvBseDg~@u[a`AoRNg}Ak^}vBoP{gH}JkaF~\\ocB|XeuHuj@uaDc[e~AkKyxB{Nur@lO{n@mAa_EjBqw@s[_jDpDipAcEer@hQi{@lw@ymBHixBhPou@\\u^hl@ce@jK_l@[_i@}^mt@`J_q@lSq|Bfj@qv@hZGvi@ivAfs@q|@sKwI"
+ },
+ {
+  "highway": "I-81",
+  "area": "Appalachians",
+  "origin": [
+   "Harrisburg, PA",
+   40.274,
+   -76.884
+  ],
+  "destination": [
+   "Knoxville, TN",
+   35.961,
+   -83.921
+  ],
+  "lookouts": [
+   [
+    "Hagerstown, MD",
+    39.642,
+    -77.72
+   ],
+   [
+    "Harrisonburg, VA",
+    38.45,
+    -78.869
+   ],
+   [
+    "Roanoke, VA",
+    37.271,
+    -79.941
+   ],
+   [
+    "Wytheville, VA",
+    36.948,
+    -81.085
+   ],
+   [
+    "Bristol, TN",
+    36.595,
+    -82.189
+   ]
+  ],
+  "miles": 541,
+  "outline": "grqWns|m@cUfCrDnr@xM|H~UpqAn\\zZfObeAl_A~zBbxB~~Bt|Bpa@js@vu@bCfb@zcAncAnaCpcAdpAts@b_Apu@bIbj@pMxm@beC``CtfCpnAdiAx_A`a@jg@zoAfUnbAhh@dt@dz@zeAf~@~t@ppAthBttAv`A`aB|XvQ~n@byAxMf^|k@v_@dGrb@rv@fjBbSpv@t`@pc@`c@du@|Od|AlKpeB|]~Ujn@ztArDxv@eGh~Aps@duDv`@h|AjRpeBfVveBlWvd@lt@tnCpaAzrC`cBnuDrKp`A`y@nlBja@b}B~fBbsD`X~kA}Ez`AoIxeBz_@ne@"
+ },
+ {
+  "highway": "I-95",
+  "area": "Northeast",
+  "origin": [
+   "Richmond, VA",
+   37.554,
+   -77.46
+  ],
+  "destination": [
+   "New York City, NY",
+   40.714,
+   -74.006
+  ],
+  "lookouts": [
+   [
+    "Fredericksburg, VA",
+    38.303,
+    -77.461
+   ],
+   [
+    "Baltimore, MD",
+    39.29,
+    -76.612
+   ],
+   [
+    "Wilmington, DE",
+    39.746,
+    -75.547
+   ],
+   [
+    "Newark, NJ",
+    40.736,
+    -74.172
+   ]
+  ],
+  "miles": 399,
+  "outline": "in|Ul{gn@e_@aByjB~B_vAy@ikBrc@iiBcAgl@oHmaCu}AckA}k@uMw\\o~@c_@}FxSqpALeq@_e@yBqXGqzAmuAwrA{eAwsBdCsm@ca@wSyy@ekAgkAcrCeXcZck@mcC~BosA{SedA}Mq_AlB}_Bco@geBmt@{|AsLkv@}s@_|@oz@arAcvBwbDag@yQ{kB{w@}d@kfAudBssAim@y`@yn@}s@yF{SpBsIwXmO_XuFo[oD{UlC__@TfDe]tHwWvSxEzj@bG|o@v\\ra@r^z^nQrVjNrH_B"
+ }
+]

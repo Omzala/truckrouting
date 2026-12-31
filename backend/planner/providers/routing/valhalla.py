@@ -8,6 +8,7 @@ from typing import Any
 
 from planner.domain.geo import Coordinate, Path, decode_polyline, distance_miles
 from planner.domain.routes import DriveClock, Route
+from planner.domain.trucks import Truck
 from planner.providers.errors import NoRouteError, UnsupportedError, UpstreamError
 from planner.providers.http import JsonClient
 from planner.providers.routing.base import (
@@ -20,6 +21,7 @@ from planner.providers.routing.base import (
 
 _SHAPE_PRECISION = 6
 _MAX_ALTERNATES = 2
+METERS_PER_FOOT = 0.3048
 
 # The public server refuses requests whose stops are more than 1,500 km apart in a straight line.
 MAX_MILES = 930
@@ -37,14 +39,14 @@ class Valhalla:
         self._client = client
 
     def alternatives(
-        self, origin: Coordinate, destination: Coordinate, load_lb: int
+        self, origin: Coordinate, destination: Coordinate, truck: Truck
     ) -> list[Route]:
-        answer = self._ask([_stop(origin), _stop(destination)], load_lb, _MAX_ALTERNATES)
+        answer = self._ask([_stop(origin), _stop(destination)], truck, _MAX_ALTERNATES)
         trips = [answer["trip"], *(a["trip"] for a in answer.get("alternates", []))]
         return [_parse(trip["legs"]) for trip in trips]
 
     def via(
-        self, origin: Coordinate, waypoint: Waypoint, destination: Coordinate, load_lb: int
+        self, origin: Coordinate, waypoint: Waypoint, destination: Coordinate, truck: Truck
     ) -> Route:
         halfway: dict[str, Any] = {
             **_stop(waypoint.position),
@@ -57,23 +59,27 @@ class Valhalla:
         stops = [_stop(origin), halfway, _stop(destination)]
         if _straight_miles(stops) <= MAX_MILES:
             halfway["type"] = "through"
-            return _parse(self._ask(stops, load_lb)["trip"]["legs"])
+            return _parse(self._ask(stops, truck)["trip"]["legs"])
         # Too far for one request, but each half on its own is not.
-        halves = [self._ask(half, load_lb)["trip"] for half in (stops[:2], stops[1:])]
+        halves = [self._ask(half, truck)["trip"] for half in (stops[:2], stops[1:])]
         return _parse([leg for half in halves for leg in half["legs"]])
 
-    def _ask(self, stops: list[dict[str, Any]], load_lb: int, alternates: int = 0) -> Any:
+    def _ask(self, stops: list[dict[str, Any]], truck: Truck, alternates: int = 0) -> Any:
         if _straight_miles(stops) > MAX_MILES:
             raise UnsupportedError("The trip is too long for the public Valhalla server")
         # Not `top_speed`: Valhalla then avoids roads with a higher limit, which sends a truck that
         # is governed at 65 mph down back roads beside an empty interstate.
-        truck = {"weight": round((EMPTY_TRUCK_LB + load_lb) * KG_PER_LB / 1000, 2)}
+        costing = {
+            "weight": round((EMPTY_TRUCK_LB + truck.load_lb) * KG_PER_LB / 1000, 2),
+            "height": round(truck.height_ft * METERS_PER_FOOT, 2),
+            "hazmat": truck.hazmat,
+        }
         answer = self._client.post(
             "/route",
             {
                 "locations": stops,
                 "costing": "truck",
-                "costing_options": {"truck": truck},
+                "costing_options": {"truck": costing},
                 "alternates": alternates,
                 "units": "miles",
                 "directions_type": "maneuvers",

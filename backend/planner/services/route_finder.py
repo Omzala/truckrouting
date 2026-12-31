@@ -23,6 +23,7 @@ from planner.domain.geo import (
 )
 from planner.domain.places import largest_town_near
 from planner.domain.routes import Route
+from planner.domain.trucks import Truck
 from planner.providers.errors import NoRouteError, UnsupportedError, UpstreamError
 from planner.providers.routing.base import RoutingService, Waypoint
 from planner.services.fallback import Fallback
@@ -57,14 +58,14 @@ class RouteFinder:
     def __init__(self, services: Sequence[RoutingService]) -> None:
         self._services = Fallback(services)
 
-    def find(self, origin: Coordinate, destination: Coordinate, load_lb: int) -> FoundRoutes:
+    def find(self, origin: Coordinate, destination: Coordinate, truck: Truck) -> FoundRoutes:
         """Up to three distinct routes, from the first routing service that answers.
 
         `NoRouteError` is an answer, so it is not retried elsewhere: if no truck can get there, a
         car route from the backup service would be dangerous advice.
         """
         service, routes = self._services.ask(
-            lambda service: _find_with(service, origin, destination, load_lb)
+            lambda service: _find_with(service, origin, destination, truck)
         )
         return FoundRoutes(tuple(map(_lighter, routes)), service.name, service.knows_trucks)
 
@@ -74,9 +75,9 @@ def _lighter(route: Route) -> Route:
 
 
 def _find_with(
-    service: RoutingService, origin: Coordinate, destination: Coordinate, load_lb: int
+    service: RoutingService, origin: Coordinate, destination: Coordinate, truck: Truck
 ) -> tuple[Route, ...]:
-    candidates = service.alternatives(origin, destination, load_lb)
+    candidates = service.alternatives(origin, destination, truck)
     chosen = choose_distinct(candidates)
     requests_left = MAX_EXTRA_REQUESTS
     for waypoint in _side_waypoints(origin, destination):
@@ -86,7 +87,7 @@ def _find_with(
             continue
         requests_left -= 1
         try:
-            candidates.append(service.via(origin, waypoint, destination, load_lb))
+            candidates.append(service.via(origin, waypoint, destination, truck))
         except (NoRouteError, UnsupportedError):
             continue
         except UpstreamError:
