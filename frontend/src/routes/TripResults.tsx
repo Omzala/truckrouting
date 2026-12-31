@@ -144,6 +144,7 @@ function Routes({
             <StopoverCard
               plan={plan}
               stop={trip.stop}
+              warnings={warnings}
               deadline={deadline}
               isPlanning={isPlanning}
               onChange={(stop) => {

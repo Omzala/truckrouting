@@ -1,4 +1,3 @@
-import { Siren } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import type { RouteWarnings } from '../api/queries';
@@ -7,10 +6,10 @@ import { describeSlack, type Deadline } from '../lib/deadline';
 import { formatDayClock, formatDuration, formatMiles, formatZone } from '../lib/format';
 import type { Journey } from '../lib/journey';
 import { RISK_LABELS } from '../lib/risk';
-import { namesInForce } from '../road/briefing';
 import type { TripRequest } from '../trip/tripRequest';
 import { describeHazards, explainChoice, explainDeadline } from './explain';
 import { HighwayShields } from './HighwayShields';
+import { InForce } from './InForce';
 import { TimeRibbon } from './TimeRibbon';
 import styles from './RouteList.module.css';
 
@@ -115,25 +114,6 @@ export function RouteList({
 function asSentence(parts: (string | false)[]): string {
   const text = parts.filter(Boolean).join(', ');
   return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-/**
- * Official warnings on a route. They stand on the card itself, because they can be right where the
- * forecast that ranks the routes sees nothing.
- */
-function InForce({ warnings }: { warnings: RouteWarnings | undefined }) {
-  const names = namesInForce(warnings?.data);
-  if (names.length === 0) return null;
-  const [first, second, ...others] = names;
-  return (
-    <span className={styles.inForce}>
-      <Siren size={18} aria-hidden="true" />
-      <span>
-        {[first, second].filter(Boolean).join(', ')}
-        {others.length > 0 && ` and ${others.length} more`}
-      </span>
-    </span>
-  );
 }
 
 interface TimesProps {

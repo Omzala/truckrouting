@@ -139,26 +139,6 @@
   line-height: 1.35;
 }
 
-/* White with a red edge, like the signs for them on the road ahead. */
-.inForce {
-  display: flex;
-  align-items: flex-start;
-  padding: 7px 10px;
-  border: 2px solid #b8173a;
-  border-radius: 7px;
-  background: #ffffff;
-  color: #14100f;
-  font-size: 0.9375rem;
-  font-weight: 700;
-  gap: 8px;
-  line-height: 1.3;
-}
-
-.inForce svg {
-  flex: none;
-  color: #b8173a;
-}
-
 /* A plaque under the sign, in the yellow that asks for attention. */
 .late {
   padding: 8px 11px;

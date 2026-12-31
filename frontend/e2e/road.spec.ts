@@ -2,8 +2,12 @@ import { expect, hourSlider, openTab, planExample, test } from './app';
 
 test('sleeping through the storm takes the danger off the fastest route', async ({ app }) => {
   await planExample(app);
-  await expect(app.getByRole('heading', { name: 'Sleep through the storm' })).toBeVisible();
-  await app.getByRole('button', { name: 'Plan it this way' }).click();
+  const offer = app
+    .locator('section')
+    .filter({ has: app.getByRole('heading', { name: 'Sleep through the storm' }) })
+    .last();
+  await expect(offer).toContainText('Route A: Winter Storm Warning'); // calm is not all it takes
+  await offer.getByRole('button', { name: 'Plan it this way' }).click();
 
   const undo = app.getByRole('button', { name: 'Remove stop' });
   await expect(undo).toBeVisible();

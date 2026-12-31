@@ -1,17 +1,21 @@
 import { ArrowRight, BedDouble, Hourglass, Undo2 } from 'lucide-react';
 
+import type { RouteWarnings } from '../api/queries';
 import type { Route, TripPlan } from '../api/types';
 import { describeSlack, type Deadline } from '../lib/deadline';
 import { formatDayClock, formatDuration, formatNumber } from '../lib/format';
 import { RISK_LABELS } from '../lib/risk';
 import { dangerousMiles } from '../trip/savedTrips';
 import type { TripStop } from '../trip/tripRequest';
+import { InForce } from './InForce';
 import styles from './StopoverCard.module.css';
 
 interface Props {
   plan: TripPlan;
   /** The stop that is part of the plan already, if any. */
   stop: TripStop | null;
+  /** Of every route, by its id. */
+  warnings: Record<string, RouteWarnings | undefined>;
   deadline: Deadline | null;
   isPlanning: boolean;
   onChange: (stop: TripStop | null) => void;
@@ -22,7 +26,7 @@ interface Props {
  * tells a driver where to rest.
  */
 export function StopoverCard(props: Props) {
-  const { plan, stop, deadline, isPlanning, onChange } = props;
+  const { plan, stop, warnings, deadline, isPlanning, onChange } = props;
   if (stop) return <Taken {...props} stop={stop} />;
   const { stopover } = plan;
   if (!stopover) return null;
@@ -46,6 +50,7 @@ export function StopoverCard(props: Props) {
         {formatDayClock(arrival, plan.destination_timezone)}
         {deadline && `, ${describeSlack(deadline.slack(arrival))}`}.
       </p>
+      <InForce warnings={warnings[route_id]} route={route_id} />
       <dl>
         <div>
           <dt>Dangerous miles on route {route_id}</dt>
