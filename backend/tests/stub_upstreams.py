@@ -2,8 +2,9 @@
 
     uv run python -m tests.stub_upstreams        # listens on http://127.0.0.1:9000
 
-Point the API at it with VALHALLA_URL, OPEN_METEO_URL and PHOTON_URL. It answers in each service's
-own format: three routes between any two places, a moving storm, and a handful of cities.
+Point the API at it with VALHALLA_URL, OPEN_METEO_URL, PHOTON_URL and NWS_URL. It answers in each
+service's own format: three routes between any two places, a moving storm, the official warning
+about it, and a handful of cities.
 """
 
 from __future__ import annotations
@@ -119,8 +120,11 @@ def weather(lat: float, lon: float, moment: datetime) -> dict[str, float]:
     wet = strength**2
     return {
         "wind": max(1.0, breeze + 34 * strength),
+        "wind_from": 250 + 80 * strength,
         "snow": 2.2 * wet if lat > storm.lat - 0.3 else 0.0,
         "rain": 0.55 * wet if lat <= storm.lat - 0.3 else 0.0,
+        "visibility": 52_800 * (1 - 0.97 * wet),
+        "temperature": 36 - 14 * strength,
     }
 
 
@@ -137,11 +141,23 @@ def forecast(params: dict[str, str]) -> list[dict[str, Any]] | dict[str, Any]:
         place["hourly"] |= {
             "wind_speed_10m": [round(r["wind"], 1) for r in readings],
             "wind_gusts_10m": [round(r["wind"] * 1.4, 1) for r in readings],
+            "wind_direction_10m": [round(r["wind_from"]) for r in readings],
+            "visibility": [round(r["visibility"]) for r in readings],
+            "temperature_2m": [round(r["temperature"], 1) for r in readings],
             "rain": [round(r["rain"], 3) for r in readings],
             "snowfall": [round(r["snow"], 3) for r in readings],
         }
         answers.append(place)
     return answers if len(answers) > 1 else answers[0]
+
+
+def warnings(lat: float, lon: float) -> dict[str, Any]:
+    """A storm warning wherever it is about to snow hard, for as long as it does."""
+    hours = [STARTED + timedelta(hours=hour) for hour in range(48)]
+    snowy = [moment for moment in hours if weather(lat, lon, moment)["snow"] > 0.5]
+    if not snowy:
+        return fakes.nws_answer()
+    return fakes.nws_answer(fakes.nws_alert(onset=snowy[0], ends=snowy[-1] + timedelta(hours=2)))
 
 
 def search(text: str) -> dict[str, Any]:
@@ -164,6 +180,8 @@ class Handler(BaseHTTPRequestHandler):
         params = {name: values[0] for name, values in parse_qs(url.query).items()}
         if url.path == "/v1/forecast":
             self._answer(forecast(params))
+        elif url.path == "/alerts/active":
+            self._answer(warnings(*map(float, params["point"].split(","))))
         elif url.path == "/api/":
             self._answer(search(params["q"]))
         else:

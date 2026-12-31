@@ -45,6 +45,7 @@ export default defineConfig({
         VALHALLA_URL: STUBS,
         OPEN_METEO_URL: STUBS,
         PHOTON_URL: STUBS,
+        NWS_URL: STUBS,
       },
     },
   ],

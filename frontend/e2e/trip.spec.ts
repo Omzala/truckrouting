@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 
-import { expect, hourSlider, planExample, test } from './app';
+import { expect, hourSlider, openTab, planExample, test } from './app';
 
 test('plans a typed trip and recommends the calm route over the fast one', async ({ app }) => {
   await app.getByRole('combobox', { name: 'From' }).fill('chicago');
@@ -47,6 +47,7 @@ test('opening a checkpoint moves the forecast to the moment the truck is there',
   app,
 }) => {
   await planExample(app);
+  await openTab(app, 'Checkpoints');
   await app
     .getByRole('button', { name: /mile 500/ })
     .first()
@@ -115,7 +116,7 @@ test('problems are explained and the form stays filled in', async ({ app }) => {
       json: { error: { code: 'no_route', message: 'No truck route connects these two places.' } },
     }),
   );
-  await app.getByRole('button', { name: /Chicago, IL to Denver, CO/ }).click();
+  await app.getByRole('button', { name: 'Chicago to Denver' }).click();
   await expect(app.getByRole('alert')).toHaveText('No truck route connects these two places.');
   await expect(app.getByRole('combobox', { name: 'From' })).toHaveValue('Chicago, IL');
 });
@@ -126,7 +127,14 @@ for (const theme of ['day', 'night']) {
     const audit = () => new AxeBuilder({ page: app }).exclude('.maplibregl-canvas').analyze();
     expect((await audit()).violations).toEqual([]);
     await planExample(app);
-    expect((await audit()).violations).toEqual([]);
+    for (const tab of ['Routes', 'Road ahead', 'Checkpoints'] as const) {
+      await openTab(app, tab);
+      await app.waitForTimeout(250); // the tab fades in, and half-faded text has little contrast
+      expect((await audit()).violations, tab).toEqual([]);
+    }
+    await app.getByRole('button', { name: 'Ride along' }).click();
+    await app.waitForTimeout(500); // the panel slides out
+    expect((await audit()).violations, 'Ride along').toEqual([]);
   });
 }
 
@@ -136,7 +144,7 @@ test('no panel or other sign covers the travel time of a route', async ({ app })
   const boxes = await app
     .locator('[data-panel], button:has-text("Show route")')
     .evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect()));
-  expect(boxes).toHaveLength(5); // legend, timeline and three signs
+  expect(boxes).toHaveLength(6); // trip, legend, timeline and three signs
   boxes.forEach((a, i) => {
     for (const b of boxes.slice(i + 1)) {
       const areApart =
@@ -153,6 +161,7 @@ test('no panel covers the card of a checkpoint', async ({ app, isMobile }) => {
   await app.setViewportSize({ width: 1366, height: 660 }); // a common laptop
   await planExample(app);
   await app.waitForTimeout(1200); // the map is still zooming to the trip
+  await openTab(app, 'Checkpoints');
   const card = app.locator('.maplibregl-popup-content');
   const checkpoints = app.getByRole('button', { name: /mile [\d,]+/ });
   for (let i = 0; i < (await checkpoints.count()); i += 3) {
@@ -167,7 +176,7 @@ test('no panel covers the card of a checkpoint', async ({ app, isMobile }) => {
         return !isApart;
       });
     });
-    expect(covered, await card.innerText()).toEqual([false, false]); // legend, timeline
+    expect(covered, await card.innerText()).toEqual([false, false, false]);
   }
 });
 
@@ -183,6 +192,7 @@ test('with animations off, the card of a checkpoint opens in its place', async (
       const card = document.querySelector('.maplibregl-popup')?.getBoundingClientRect();
       return card && [Math.round(card.x), Math.round(card.y)];
     });
+  await openTab(app, 'Checkpoints');
   await app.waitForTimeout(500); // the map moves to the trip
   const checkpoint = app.getByRole('button', { name: /mile 50\b/ });
   await checkpoint.evaluate((button: HTMLElement) => {

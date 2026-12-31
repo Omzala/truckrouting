@@ -44,8 +44,11 @@ export const test = base.extend<{ app: Page }>({
 });
 
 export async function planExample(app: Page): Promise<void> {
-  await app.getByRole('button', { name: /Chicago, IL to Denver, CO/ }).click();
+  await app.getByRole('button', { name: 'Chicago to Denver' }).click();
   await expect(app.getByText('Best route', { exact: true })).toBeVisible();
 }
+
+export const openTab = (app: Page, name: 'Routes' | 'Road ahead' | 'Checkpoints') =>
+  app.getByRole('tab', { name }).click();
 
 export const hourSlider = (app: Page) => app.getByRole('slider', { name: 'Hours after departure' });
