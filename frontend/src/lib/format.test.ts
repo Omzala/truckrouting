@@ -26,6 +26,8 @@ test('only mentions rain and snow when there is any', () => {
     rain_in_per_hr: 0,
     snow_in_per_hr: 0,
     temperature_f: 30,
+    wind_from: null,
+    visibility_miles: null,
   };
   expect(describeWeather(dry)).toEqual([{ kind: 'wind', text: '12.3 mph' }]);
   expect(describeWeather({ ...dry, snow_in_per_hr: 1.5 }).at(-1)).toEqual({

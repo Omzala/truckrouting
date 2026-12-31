@@ -1,7 +1,14 @@
 import { describe, expect, test } from 'vitest';
 
 import { sampleRoute } from '../test/sampleRoute';
-import { buildJourney, checkpointAt, timeBlocks, truckAt } from './journey';
+import {
+  buildJourney,
+  checkpointAt,
+  headingAt,
+  placeOnRoute,
+  timeBlocks,
+  truckAt,
+} from './journey';
 
 const HOUR = 3600;
 const journey = buildJourney(sampleRoute());
@@ -44,4 +51,27 @@ test('finds the checkpoint that speaks for a mile', () => {
   const route = sampleRoute();
   expect(checkpointAt(route, 74)?.mile).toBe(50);
   expect(checkpointAt(route, 76)?.mile).toBe(100);
+});
+
+describe('finding a driver on the route', () => {
+  test.each([
+    { at: [0, 0], mile: 0, hours: 0 },
+    { at: [0.5, 0], mile: 25, hours: 0.5 },
+    { at: [2.5, 0], mile: 125, hours: 3.5 }, // after the hour of rest at longitude 2
+    { at: [9, 0], mile: 200, hours: 5 }, // past the end of the road
+  ] as const)('at $at', ({ at, mile, hours }) => {
+    const place = placeOnRoute(journey, [...at]);
+    expect(place.mile).toBeCloseTo(mile, 3);
+    expect(place.seconds / HOUR).toBeCloseTo(hours, 3);
+  });
+
+  test('knows how far away from the road they are', () => {
+    const { milesAway, mile } = placeOnRoute(journey, [1, 0.1]);
+    expect(milesAway).toBeCloseTo(6.9, 1); // a tenth of a degree
+    expect(mile).toBeCloseTo(50, 3);
+  });
+});
+
+test('the road points east all the way', () => {
+  for (const mile of [0, 100, 199, 200]) expect(headingAt(journey, mile)).toBeCloseTo(90, 6);
 });

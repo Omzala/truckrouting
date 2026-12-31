@@ -45,8 +45,12 @@ export function sampleRoute(change: Partial<Route> = {}): Route {
         starts_after_seconds: 2 * 3600,
         seconds: 3600,
         near: null,
+        is_planned: false,
+        parking: [],
       },
     ],
+    nights: [],
+    warnings_token: null,
     ...change,
   };
 }
@@ -70,7 +74,13 @@ function sampleCheckpoint(
       rain_in_per_hr: 0,
       snow_in_per_hr: 0,
       temperature_f: 30,
+      wind_from: null,
+      visibility_miles: null,
     },
     risk: { level, wind: level, rain: 'low', snow: 'low', load_rule_applied: false },
+    heading: 90,
+    elevation_ft: null,
+    is_dark: false,
+    advisories: [],
   };
 }

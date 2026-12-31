@@ -2,7 +2,15 @@ import { keepPreviousData, queryOptions, useQuery, useQueryClient } from '@tanst
 
 import type { TripRequest } from '../trip/tripRequest';
 import { getJson, postJson } from './client';
-import type { Corridor, Place, RiskRules, RoutePreview, TripPlan } from './types';
+import type {
+  Corridor,
+  FreightOutlook,
+  OfficialWarning,
+  Place,
+  RiskRules,
+  RoutePreview,
+  TripPlan,
+} from './types';
 
 const MINUTE = 60_000;
 
@@ -12,14 +20,14 @@ const MINUTE = 60_000;
  */
 export function useTripPlan(trip: TripRequest | null) {
   const routes = useQuery({
-    queryKey: ['routes', trip],
+    queryKey: ['routes', planKey(trip)],
     enabled: trip !== null,
     staleTime: 15 * MINUTE,
     queryFn: async ({ signal }) =>
       (await postJson<{ routes: RoutePreview[] }>('/routes/', toBody(trip), signal)).routes,
   });
   const plan = useQuery<TripPlan>({
-    queryKey: ['trip', trip],
+    queryKey: ['trip', planKey(trip)],
     enabled: routes.isSuccess,
     staleTime: 15 * MINUTE,
     // After a change of time or load, the old plan stays on screen until the new one is ready.
@@ -45,11 +53,22 @@ function toBody(trip: TripRequest | null) {
     destination: { lat: destination.lat, lon: destination.lon },
     departure: trip.departure,
     load_lb: trip.loadLb,
+    height_ft: trip.heightFt,
+    hazmat: trip.hazmat,
     interval_miles: trip.intervalMiles,
     rest_breaks: trip.restBreaks,
     storm_drill: trip.stormDrill,
+    drill_departure: trip.drillDeparture,
+    stop: trip.stop && {
+      route_id: trip.stop.routeId,
+      mile: trip.stop.mile,
+      hours: trip.stop.hours,
+    },
   };
 }
+
+/** What the server is asked about. A deadline is only compared here, so it plans nothing anew. */
+const planKey = (trip: TripRequest | null) => trip && { ...trip, deliverBy: null };
 
 const sameEnds = (a: TripRequest | null | undefined, b: TripRequest | null) =>
   a?.origin.label === b?.origin.label && a?.destination.label === b?.destination.label;
@@ -61,6 +80,29 @@ export function useCorridor(token: string | undefined) {
     enabled: token !== undefined,
     staleTime: Infinity,
     queryFn: ({ signal }) => getJson<Corridor>('/corridor/', { token: token ?? '' }, signal),
+  });
+}
+
+/** Official warnings on one route. A simulated trip has none, and no token to ask with. */
+export function useWarnings(token: string | null | undefined) {
+  return useQuery({
+    queryKey: ['warnings', token],
+    enabled: Boolean(token),
+    staleTime: 5 * MINUTE,
+    refetchInterval: 10 * MINUTE,
+    queryFn: async ({ signal }) =>
+      (await getJson<{ warnings: OfficialWarning[] }>('/warnings/', { token: token ?? '' }, signal))
+        .warnings,
+  });
+}
+
+/** How rough the country's freight corridors will be in the next day, for the start page. */
+export function useFreightOutlook(isWanted: boolean) {
+  return useQuery({
+    queryKey: ['freight'],
+    enabled: isWanted,
+    staleTime: 30 * MINUTE,
+    queryFn: ({ signal }) => getJson<FreightOutlook>('/freight/', {}, signal),
   });
 }
 

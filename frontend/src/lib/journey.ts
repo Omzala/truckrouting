@@ -1,7 +1,7 @@
 /** Where a truck is at any moment of its trip, rest stops included. */
 
 import type { Checkpoint, Route } from '../api/types';
-import { decodePolyline, interpolate, toMercator, type LonLat } from './geo';
+import { decodePolyline, interpolate, mercatorWidthMiles, toMercator, type LonLat } from './geo';
 import type { RiskLevel } from './risk';
 
 export interface Journey {
@@ -75,6 +75,52 @@ export function truckAt({ points, distances, knots }: Journey, seconds: number):
     mile: from.mile + (to.mile - from.mile) * share,
     state: from.vertex === to.vertex ? 'resting' : 'driving',
   };
+}
+
+/** Where on the route someone is, from their position on Earth. */
+export function placeOnRoute({ points, distances, knots, route }: Journey, position: LonLat) {
+  const [x, y] = toMercator(position);
+  let nearest = Infinity;
+  let travelled = 0;
+  points.forEach((point, i) => {
+    const next = points[i + 1];
+    if (!next) return;
+    const [ax, ay] = toMercator(point);
+    const [bx, by] = toMercator(next);
+    const lengthSquared = (bx - ax) ** 2 + (by - ay) ** 2;
+    const along = lengthSquared ? ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / lengthSquared : 0;
+    const share = Math.min(1, Math.max(0, along));
+    const away = Math.hypot(x - ax - share * (bx - ax), y - ay - share * (by - ay));
+    if (away >= nearest) return;
+    nearest = away;
+    const start = distances[i] ?? 0;
+    travelled = start + ((distances[i + 1] ?? start) - start) * share;
+  });
+
+  // The knots know time and miles at some points of the line. Between two of them, share it out.
+  const after = knots.findIndex(({ vertex }) => (distances[vertex] ?? 0) > travelled);
+  const to = knots[after] ?? knots.at(-1);
+  const from = knots[after - 1] ?? to;
+  const [start, end] = [from, to].map((knot) => distances[knot?.vertex ?? 0] ?? 0) as [
+    number,
+    number,
+  ];
+  const share = end > start ? (travelled - start) / (end - start) : 1;
+  const between = (a = 0, b = 0) => a + (b - a) * share;
+  return {
+    mile: between(from?.mile, to?.mile),
+    seconds: Math.min(between(from?.seconds, to?.seconds), route.travel_seconds),
+    milesAway: nearest * mercatorWidthMiles(y),
+  };
+}
+
+/** Compass direction of the road ahead of the truck, smoothed over the next few miles. */
+export function headingAt(journey: Journey, mile: number): number {
+  const total = journey.route.miles;
+  const reach = Math.min(8, total / 4);
+  const [fromX, fromY] = toMercator(pointAtShare(journey, Math.min(mile, total - reach) / total));
+  const [toX, toY] = toMercator(pointAtShare(journey, Math.min(mile + reach, total) / total));
+  return (Math.atan2(toX - fromX, fromY - toY) * 180) / Math.PI;
 }
 
 /** The point at a share of the way along the road, from 0 at the start to 1 at the end. */
