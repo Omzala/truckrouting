@@ -132,6 +132,11 @@
   grid-auto-flow: column;
 }
 
+/* Keeps the invisible input with its label when the form scrolls. */
+.segments label {
+  position: relative;
+}
+
 .segments input {
   position: absolute;
   opacity: 0;

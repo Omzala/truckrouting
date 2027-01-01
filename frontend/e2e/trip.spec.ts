@@ -246,3 +246,18 @@ test('on a phone held sideways, the results can still be reached', async ({ app,
     await app.getByRole('button', { name: 'Ride along' }).click({ trial: true });
   }
 });
+
+test('no invisible control lies over another field of the scrolled form', async ({ app }) => {
+  await planExample(app);
+  await app.getByRole('button', { name: 'Edit' }).click();
+  await app.getByRole('checkbox', { name: /Simulate a winter storm/ }).scrollIntoViewIfNeeded();
+  const strays = await app.evaluate(() =>
+    [...document.querySelectorAll('label input')].flatMap((input) => {
+      const label = input.closest('label');
+      const [inner, outer] = [input.getBoundingClientRect(), label?.getBoundingClientRect()];
+      const isInside = outer && inner.top >= outer.top - 1 && inner.bottom <= outer.bottom + 1;
+      return isInside ? [] : [label?.textContent];
+    }),
+  );
+  expect(strays).toEqual([]);
+});
