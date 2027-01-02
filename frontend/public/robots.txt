@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://haulcast-pi.vercel.app/sitemap.xml
